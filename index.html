@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CENEIT-Medicamentos | Dosificación y Preparación Oncológica</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3V21M3 12H21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6" stroke-opacity="0.35"/>
+          </svg>
+        </div>
+        <div>
+          <h1>CENEIT-Medicamentos</h1>
+          <p class="subtitle">Centro Especializado en Investigación y Tratamientos Oncológicos • Manual Farmacológico &amp; Preparación</p>
+        </div>
+      </div>
+      <div class="header-actions no-print">
+        <button type="button" class="btn btn-secondary" id="btn-open-modal">
+          <span>+ Agregar Fármaco al Manual</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="btn-print">
+          <span>Imprimir Hoja de Mezcla</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="print-only print-banner">
+      <div>
+        <strong>CENEIT-Medicamentos — Hoja de Preparación y Mezcla Oncológica</strong>
+        <span id="print-timestamp"></span>
+      </div>
+      <div class="print-patient-line">
+        <label>Paciente / Expediente: <input type="text" placeholder="Nombre o ID del paciente"></label>
+      </div>
+    </div>
+
+    <section class="card glass-card" aria-labelledby="step1-title">
+      <div class="step-header">
+        <span class="step-pill">Paso 1</span>
+        <div>
+          <h2 id="step1-title">Antropometría y Condiciones Clínicas del Paciente</h2>
+          <p class="step-desc">Cálculo automático de IMC y Superficie Corporal (SC) mediante fórmula de Mosteller para dosificación oncológica estándar.</p>
+        </div>
+      </div>
+
+      <div class="grid-anthro">
+        <div class="inputs-col">
+          <div class="field-row">
+            <div class="input-group">
+              <label for="input-weight">Peso Corporal (kg)</label>
+              <div class="input-wrapper">
+                <input type="number" id="input-weight" min="1" max="350" step="0.1" value="70" required>
+                <span class="unit">kg</span>
+              </div>
+            </div>
+            <div class="input-group">
+              <label for="input-height">Talla / Altura (cm)</label>
+              <div class="input-wrapper">
+                <input type="number" id="input-height" min="30" max="250" step="0.5" value="170" required>
+                <span class="unit">cm</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="formula-note">
+            <strong>Base Clínica:</strong> La dosificación antineoplásica en mg/m² emplea la Superficie Corporal de <strong>Mosteller</strong>: 
+            <span class="math-inline">SC (m²) = √[(Altura cm × Peso kg) / 3600]</span>, complementada con la evaluación nutricional del IMC (kg/m²).
+          </div>
+        </div>
+
+        <div class="metrics-col">
+          <div class="metric-tile primary-metric">
+            <span class="metric-label">Superficie Corporal (Mosteller)</span>
+            <div class="metric-value-row">
+              <span class="metric-value tabular" id="val-bsa">1.82</span>
+              <span class="metric-unit">m²</span>
+            </div>
+            <span class="metric-sub" id="bsa-cap-note">Valor utilizado para cálculo de mg totales</span>
+          </div>
+
+          <div class="metric-tile">
+            <span class="metric-label">Índice de Masa Corporal (IMC)</span>
+            <div class="metric-value-row">
+              <span class="metric-value tabular" id="val-bmi">24.2</span>
+              <span class="metric-unit">kg/m²</span>
+            </div>
+            <span class="status-badge badge-green" id="badge-bmi">Normopeso</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="conditions-block">
+        <span class="block-title">Condiciones Clínicas y Alertas Cruzadas de Preparación</span>
+        <div class="conditions-grid" id="conditions-list">
+          <label class="condition-chip">
+            <input type="checkbox" value="diabetes">
+            <span>Diabetes Mellitus / Hiperglucemia</span>
+          </label>
+          <label class="condition-chip">
+            <input type="checkbox" value="renal">
+            <span>Insuficiencia Renal</span>
+          </label>
+          <label class="condition-chip">
+            <input type="checkbox" value="hepatic">
+            <span>Insuficiencia Hepática</span>
+          </label>
+          <label class="condition-chip">
+            <input type="checkbox" value="cardiac">
+            <span>Cardiopatía / Sobrecarga hídrica</span>
+          </label>
+          <label class="condition-chip">
+            <input type="checkbox" value="platinum_allergy">
+            <span>Alergia a derivados de platino</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="card glass-card no-print" aria-labelledby="step2-title">
+      <div class="step-header">
+        <span class="step-pill">Paso 2</span>
+        <div>
+          <h2 id="step2-title">Catálogo Oncológico y Esquemas Combinados</h2>
+          <p class="step-desc">Selecciona un citotóxico individual del manual o carga un esquema combinado completo para calcular todas sus mezclas.</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="regimen-group">
+          <span class="toolbar-label">Esquemas rápidos:</span>
+          <button type="button" class="btn-chip" data-regimen="FOLFOX">Esquema FOLFOX (Oxaliplatino + 5-FU)</button>
+          <button type="button" class="btn-chip" data-regimen="FOLFIRI">Esquema FOLFIRI (Irinotecán + 5-FU)</button>
+          <button type="button" class="btn-chip btn-chip-ghost" id="btn-clear-selection">Limpiar selección</button>
+        </div>
+        <div class="search-box">
+          <input type="search" id="search-drug" placeholder="Filtrar medicamento o manual...">
+        </div>
+      </div>
+
+      <div class="drug-grid" id="drug-catalog"></div>
+    </section>
+
+    <section class="card glass-card" aria-labelledby="step3-title">
+      <div class="step-header">
+        <span class="step-pill">Paso 3</span>
+        <div>
+          <h2 id="step3-title">Cálculo de Dosis, Control de Edición y Guía de Dilución</h2>
+          <p class="step-desc">Verifica dosis por m², restricciones de dosis única/tope del manual, compatibilidad de vehículo y tiempo de infusión.</p>
+        </div>
+      </div>
+
+      <div id="active-dosing-container" class="dosing-list"></div>
+
+      <div class="clinical-disclaimer">
+        <strong>Aviso de Validación Farmacéutica y Médica:</strong> Los cálculos generados por CENEIT-Medicamentos constituyen una herramienta de apoyo clínico basada en manuales farmacológicos estándar. Todo esquema antineoplásico, ajuste por toxicidad o función orgánica y selección de vehículo parenteral debe ser verificado y firmado por el médico oncólogo tratante y el químico farmacéutico responsable antes de su preparación en campana de flujo laminar.
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop no-print" id="drug-modal" hidden>
+    <div class="modal-dialog glass-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h3 id="modal-title">Agregar Nuevo Medicamento al Manual</h3>
+        <button type="button" class="btn-icon" id="btn-close-modal" aria-label="Cerrar ventana">&times;</button>
+      </div>
+      <form id="form-new-drug" class="modal-form">
+        <div class="form-grid">
+          <div class="input-group">
+            <label for="new-name">Nombre del Medicamento *</label>
+            <input type="text" id="new-name" placeholder="Ej. Docetaxel" required>
+          </div>
+          <div class="input-group">
+            <label for="new-source">Fuente / Referencia de Manual *</label>
+            <input type="text" id="new-source" placeholder="Ej. Manual CENEIT / NCCN" value="Manual CENEIT Oncológico" required>
+          </div>
+          <div class="input-group">
+            <label for="new-dose">Dosis Estándar (mg/m²) *</label>
+            <input type="number" id="new-dose" min="0.1" step="0.1" placeholder="Ej. 75" required>
+          </div>
+          <div class="input-group">
+            <label for="new-edit-mode">Regla de Edición según Manual *</label>
+            <select id="new-edit-mode">
+              <option value="editable">Editable (Permite ajuste % por esquema/toxicidad)</option>
+              <option value="locked">Dosis Única / Tope Fijo (Bloqueado con confirmación)</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label for="new-max-cap">Tope Máximo Absoluto (mg, opcional)</label>
+            <input type="number" id="new-max-cap" min="0" step="1" placeholder="Dejar vacío si no aplica">
+          </div>
+          <div class="input-group">
+            <label for="new-photosensitive">Fotosensibilidad</label>
+            <select id="new-photosensitive">
+              <option value="false">No requiere protección lumínica</option>
+              <option value="true">Sí — Proteger de la luz durante infusión</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label for="new-compatible">Diluyente Compatible *</label>
+            <input type="text" id="new-compatible" placeholder="Ej. Cloruro de Sodio 0.9% o Dextrosa 5%" required>
+          </div>
+          <div class="input-group">
+            <label for="new-incompatible">Diluyente Incompatible *</label>
+            <input type="text" id="new-incompatible" placeholder="Ej. Soluciones alcalinas / Ninguno conocido" required>
+          </div>
+          <div class="input-group">
+            <label for="new-volume">Volumen de Dilución (mL) *</label>
+            <input type="text" id="new-volume" placeholder="Ej. 250 mL" required>
+          </div>
+          <div class="input-group">
+            <label for="new-infusion">Tiempo de Infusión *</label>
+            <input type="text" id="new-infusion" placeholder="Ej. 60 minutos IV" required>
+          </div>
+        </div>
+        <div class="input-group">
+          <label for="new-notes">Notas Clínicas y Estabilidad</label>
+          <textarea id="new-notes" rows="2" placeholder="Premedicación requerida, estabilidad fisicoquímica, filtros en línea..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar en Manual Local</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
