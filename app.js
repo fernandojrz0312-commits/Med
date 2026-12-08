@@ -1,623 +1,1168 @@
-const STORAGE_KEY = 'ceneit_oncology_manual_v1';
+(function () {
+  "use strict";
 
-const DEFAULT_DRUGS = [
-  {
-    id: 'irinotecan',
-    name: 'Irinotecán',
-    source: 'Manual CENEIT / Esquema FOLFIRI',
-    standardDose: 180,
-    editable: true,
-    maxCapMg: null,
-    compatibleDiluent: 'Dextrosa 5% (preferente) o Cloruro de Sodio 0.9%',
-    incompatibleDiluent: 'Soluciones alcalinas (pH > 8) o mezclas con otros citotóxicos en misma bolsa',
-    volume: '250 – 500 mL',
-    infusionTime: '90 minutos IV',
-    photosensitive: true,
-    notes: 'Premedicar con atropina 0.25–1 mg SC/IV si aparece síndrome colinérgico agudo. Proteger de la luz durante infusión.',
-    flags: { hepaticRisk: true, renalRisk: false, cardiacRisk: false, platinum: false }
-  },
-  {
-    id: 'oxaliplatino',
-    name: 'Oxaliplatino',
-    source: 'Manual CENEIT / Esquema FOLFOX',
-    standardDose: 85,
-    editable: true,
-    maxCapMg: null,
-    compatibleDiluent: 'EXCLUSIVAMENTE Dextrosa 5% en agua',
-    incompatibleDiluent: 'INCOMPATIBLE con Cloruro de Sodio 0.9% y soluciones con cloruros (precipitación)',
-    volume: '250 – 500 mL',
-    infusionTime: '120 minutos IV',
-    photosensitive: false,
-    notes: 'Nunca emplear agujas o equipos con aluminio. Lavar vía con Dextrosa 5% antes y después de la infusión.',
-    flags: { hepaticRisk: false, renalRisk: true, cardiacRisk: false, platinum: true }
-  },
-  {
-    id: 'paclitaxel',
-    name: 'Paclitaxel',
-    source: 'Manual CENEIT / Guía NCCN',
-    standardDose: 175,
-    editable: true,
-    maxCapMg: null,
-    compatibleDiluent: 'Cloruro de Sodio 0.9% o Dextrosa 5% en frasco libre de PVC',
-    incompatibleDiluent: 'Bolsas y equipos de infusión con PVC (lixiviación de plastificante DEHP)',
-    volume: '250 – 500 mL',
-    infusionTime: '3 horas IV con filtro en línea de 0.22 micras',
-    photosensitive: false,
-    notes: 'Obligatoria premedicación con dexametasona, difenhidramina y antagonista H2 30–60 min previos.',
-    flags: { hepaticRisk: true, renalRisk: false, cardiacRisk: true, platinum: false }
-  },
-  {
-    id: 'carboplatino',
-    name: 'Carboplatino',
-    source: 'Manual CENEIT / Protocolo Estándar',
-    standardDose: 300,
-    editable: true,
-    maxCapMg: 800,
-    compatibleDiluent: 'Dextrosa 5% (preferente por mayor estabilidad) o Cloruro de Sodio 0.9%',
-    incompatibleDiluent: 'Materiales con componentes de aluminio (formación de precipitado negro)',
-    volume: '250 mL',
-    infusionTime: '30 – 60 minutos IV',
-    photosensitive: true,
-    notes: 'Si se dosifica por fórmula de Calvert (AUC × [TFG + 25]), verificar depuración de creatinina y tope máximo.',
-    flags: { hepaticRisk: false, renalRisk: true, cardiacRisk: false, platinum: true }
-  },
-  {
-    id: 'fluorouracilo',
-    name: '5-Fluorouracilo (5-FU Infusión)',
-    source: 'Manual CENEIT / FOLFOX-FOLFIRI',
-    standardDose: 2400,
-    editable: true,
-    maxCapMg: null,
-    compatibleDiluent: 'Cloruro de Sodio 0.9% o Dextrosa 5%',
-    incompatibleDiluent: 'Antraciclinas, diazepam, citarabina o droperidol en la misma línea',
-    volume: '250 – 500 mL (o bomba elastomérica)',
-    infusionTime: 'Infusión continua de 46 horas IV',
-    photosensitive: true,
-    notes: 'Precedido habitualmente por bolo IV de 400 mg/m² y ácido folínico (Leucovorina) en paralelo en Y.',
-    flags: { hepaticRisk: true, renalRisk: false, cardiacRisk: true, platinum: false }
-  },
-  {
-    id: 'cisplatino',
-    name: 'Cisplatino',
-    source: 'Manual CENEIT / Protocolo Alta Hidratación',
-    standardDose: 75,
-    editable: false,
-    maxCapMg: null,
-    compatibleDiluent: 'Cloruro de Sodio 0.9% (requiere ion cloruro para estabilidad)',
-    incompatibleDiluent: 'Dextrosa 5% pura sin cloruro de sodio, bicarbonato de sodio y equipos con aluminio',
-    volume: '500 – 1000 mL',
-    infusionTime: '60 – 120 minutos IV con pre y post-hidratación',
-    photosensitive: true,
-    notes: 'Requiere hidratación vigorosa con NaCl 0.9% + manitol/potasio/magnesio para nefroprotección.',
-    flags: { hepaticRisk: false, renalRisk: true, cardiacRisk: true, platinum: true }
-  },
-  {
-    id: 'gemcitabina',
-    name: 'Gemcitabina',
-    source: 'Manual CENEIT / Guía Farmacológica',
-    standardDose: 1000,
-    editable: false,
-    maxCapMg: null,
-    compatibleDiluent: 'Cloruro de Sodio 0.9% sin conservadores',
-    incompatibleDiluent: 'Concentraciones finales superiores a 40 mg/mL (riesgo de precipitación)',
-    volume: '250 mL',
-    infusionTime: '30 minutos IV estrictos (prolongar >60 min aumenta toxicidad hematológica)',
-    photosensitive: false,
-    notes: 'No refrigerar la solución reconstituida debido al riesgo de cristalización.',
-    flags: { hepaticRisk: true, renalRisk: true, cardiacRisk: false, platinum: false }
-  },
-  {
-    id: 'doxorrubicina',
-    name: 'Doxorrubicina',
-    source: 'Manual CENEIT / Antraciclinas',
-    standardDose: 60,
-    editable: false,
-    maxCapMg: 140,
-    compatibleDiluent: 'Cloruro de Sodio 0.9% o Dextrosa 5%',
-    incompatibleDiluent: 'Heparina, dexametasona, fluorouracilo y soluciones alcalinas',
-    volume: '100 – 250 mL',
-    infusionTime: '15 – 30 minutos IV por vía central o periférica permeable',
-    photosensitive: true,
-    notes: 'Fármaco vesicante. Vigilar dosis acumulada de por vida (≤ 450–550 mg/m²) por cardiotoxicidad.',
-    flags: { hepaticRisk: true, renalRisk: false, cardiacRisk: true, platinum: false }
-  }
-];
+  const STORAGE_KEY = "ceneit_medicamentos_custom_v1";
 
-const REGIMENS = {
-  FOLFOX: ['oxaliplatino', 'fluorouracilo'],
-  FOLFIRI: ['irinotecan', 'fluorouracilo']
-};
-
-const state = {
-  weight: 70,
-  height: 170,
-  conditions: new Set(),
-  drugs: [],
-  selectedIds: ['oxaliplatino'],
-  adjustments: {},
-  unlockedIds: new Set(),
-  searchQuery: ''
-};
-
-function loadDrugs() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+  // Base Pharmacological Database with Verified Clinical Manuals
+  const DEFAULT_DRUGS = [
+    {
+      id: "oxaliplatino",
+      name: "Oxaliplatino",
+      category: "Derivado de platino (3.ª gen.)",
+      manual: "Ficha Técnica AEMPS / FDA (Eloxatin®) & Manual Farmacia Oncológica GEDEFO-SEFH",
+      standardDose: 85,
+      minDose: 65,
+      maxDose: 130,
+      presets: [85, 130],
+      mode: "editable",
+      hardCapMg: null,
+      compatibleDiluent: "EXCLUSIVAMENTE Dextrosa al 5% (SG 5%)",
+      compatibleSub: "Mantener concentración final entre 0.2 mg/mL y 0.7 mg/mL.",
+      incompatibleDiluent: "Cloruro de Sodio 0.9% (SSF) y soluciones con cloruros o alcalinas",
+      incompatibleSub: "Produce degradación y precipitación rápida. No usar agujas/equipos con aluminio.",
+      volumes: [250, 500],
+      infusionTime: "2 horas IV (rango 2 a 6 h)",
+      stability: "Proteger de la luz en vial. Diluido en SG 5%: estable 24 h a 2–8 °C o 6 h a temp. ambiente.",
+      specialNotes: "Vigilar neurotoxicidad periférica aguda inducida por frío. Evitar bebidas frías tras infusión.",
+      rules: {
+        diabetes: {
+          level: "warning",
+          text: "<strong>Precaución Glucémica (SG 5% obligatoria):</strong> El Oxaliplatino es incompatible con SSF 0.9% y debe diluirse forzosamente en Dextrosa al 5%. Monitorizar glucemia capilar durante la infusión y ajustar esquema de insulina rápida según protocolo."
+        },
+        renal: {
+          level: "warning",
+          text: "<strong>Ajuste por Función Renal:</strong> En insuficiencia renal grave (ClCr < 30 mL/min), la ficha técnica recomienda iniciar con dosis reducida a 65 mg/m²."
+        },
+        alergia_platino: {
+          level: "critical",
+          text: "<strong>ALERTA CRÍTICA — HIPERSENSIBILIDAD A PLATINOS:</strong> Antecedente marcado de alergia a derivados de platino. Verificar indicación de protocolo de desensibilización o premedicación estricta antes de preparar."
+        }
+      }
+    },
+    {
+      id: "irinotecan",
+      name: "Irinotecán",
+      category: "Inhibidor de Topoisomerasa I",
+      manual: "BC Cancer Drug Manual (Irinotecan) & NCCN Chemotherapy Order Templates",
+      standardDose: 180,
+      minDose: 125,
+      maxDose: 350,
+      presets: [180, 350],
+      mode: "editable",
+      hardCapMg: null,
+      compatibleDiluent: "Dextrosa al 5% (SG 5%) preferente o Cloruro de Sodio 0.9% (SSF 0.9%)",
+      compatibleSub: "Concentración final recomendada entre 0.12 mg/mL y 2.8 mg/mL.",
+      incompatibleDiluent: "Soluciones alcalinas (pH > 6.5) y mezcla directa con otros fármacos",
+      incompatibleSub: "Hidrólisis del anillo lactónico activo en medio alcalino.",
+      volumes: [250, 500],
+      infusionTime: "90 minutos IV (rango 30–90 min)",
+      stability: "Fotosensible: proteger de la luz. Estable 24 h a temp. ambiente o 48 h a 2–8 °C en SG 5%.",
+      specialNotes: "Tener disponible Atropina (0.25–1 mg SC) por riesgo de síndrome colinérgico agudo.",
+      rules: {
+        hepatica: {
+          level: "critical",
+          text: "<strong>ALERTA HEPÁTICA (Metabolismo SN-38 / UGT1A1):</strong> La hiperbilirrubinemia reduce el aclaramiento del metabolito activo SN-38 y eleva el riesgo de neutropenia febril y diarrea grave. Reducir dosis si bilirrubina es 1.5–3.0 × LSN; contraindicado si > 3.0 × LSN."
+        },
+        diabetes: {
+          level: "safe",
+          text: "<strong>Selección de Vehículo en Diabetes:</strong> Utilizar <strong>Cloruro de Sodio 0.9% (SSF 0.9%)</strong> como diluyente compatible para evitar aporte adicional de glucosa."
+        }
+      }
+    },
+    {
+      id: "paclitaxel",
+      name: "Paclitaxel",
+      category: "Taxano (Antimicrotúbulos)",
+      manual: "Manual de Farmacia Oncológica SEFH / GEDEFO & Ficha Técnica FDA (Taxol®)",
+      standardDose: 175,
+      minDose: 60,
+      maxDose: 175,
+      presets: [80, 175],
+      mode: "editable",
+      hardCapMg: null,
+      compatibleDiluent: "Cloruro de Sodio 0.9% (SSF 0.9%) o Dextrosa al 5% (SG 5%)",
+      compatibleSub: "Concentración final obligatoria entre 0.3 mg/mL y 1.2 mg/mL.",
+      incompatibleDiluent: "Bolsas y equipos de infusión con PVC / DEHP",
+      incompatibleSub: "El vehículo Cremophor EL extrae plastificante DEHP del PVC. Usar poliolefina/vidrio.",
+      volumes: [250, 500],
+      infusionTime: "3 horas IV (175 mg/m²) o 1 hora IV (80 mg/m²)",
+      stability: "Requiere filtro en línea microporoso ≤ 0.22 µm. Estable 27 h a temperatura ambiente.",
+      specialNotes: "Premedicación obligatoria: Dexametasona + Antihistamínico H1 + Antagonista H2.",
+      rules: {
+        alergia_platino: {
+          level: "critical",
+          text: "<strong>ALERTA POR CREMOPHOR EL:</strong> Alto potencial de reacción de hipersensibilidad mediada por aceite de ricino polioxietilado. Confirmar premedicación completa 30–60 min antes y vigilar signos vitales los primeros 15 min."
+        },
+        hepatica: {
+          level: "warning",
+          text: "<strong>Ajuste Hepático Obligatorio:</strong> Eliminación biliar predominante. Reducir dosis según tabla de ficha técnica si transaminasas > 2 × LSN o bilirrubina elevada."
+        },
+        diabetes: {
+          level: "warning",
+          text: "<strong>Control Glucémico:</strong> Diluir en <strong>SSF 0.9%</strong> y monitorizar glucemia por el uso obligatorio de Dexametasona en la premedicación."
+        }
+      }
+    },
+    {
+      id: "carboplatino",
+      name: "Carboplatino",
+      category: "Derivado de platino (2.ª gen.)",
+      manual: "BC Cancer Drug Manual (Carboplatin) & NCCN / Estándar de Calvert",
+      standardDose: 360,
+      minDose: 250,
+      maxDose: 400,
+      presets: [300, 360, 400],
+      mode: "editable",
+      hardCapMg: null,
+      compatibleDiluent: "Dextrosa al 5% (SG 5%) (mayor estabilidad) o Cloruro de Sodio 0.9%",
+      compatibleSub: "Concentración mínima de 0.5 mg/mL. Nota: en clínica suele dosificarse por AUC (Calvert).",
+      incompatibleDiluent: "Agujas, catéteres o piezas con aluminio; soluciones con bicarbonato",
+      incompatibleSub: "Reacción con aluminio genera precipitado negro y pérdida de actividad.",
+      volumes: [250, 500],
+      infusionTime: "30 a 60 minutos IV",
+      stability: "Proteger de la luz. En SG 5%: estable 24 h; en SSF 0.9%: usar dentro de las primeras 8 h.",
+      specialNotes: "Referencia Fórmula de Calvert: Dosis (mg) = AUC objetivo (5–6) × [TFG + 25] (TFG máx. 125 mL/min).",
+      rules: {
+        renal: {
+          level: "critical",
+          text: "<strong>AJUSTE RENAL CRÍTICO (Fórmula de Calvert):</strong> Excreción renal >70%. En insuficiencia renal no debe dosificarse solo por m²; calcular dosis exacta mediante <strong>AUC × (TFG + 25)</strong> para evitar mielosupresión y trombocitopenia severa."
+        },
+        alergia_platino: {
+          level: "critical",
+          text: "<strong>ALERTA REACCIÓN CRUZADA A PLATINOS:</strong> Alto riesgo de hipersensibilidad en pacientes con alergia previa a platinos o exposición acumulada ≥ 6 ciclos."
+        },
+        diabetes: {
+          level: "safe",
+          text: "<strong>Recomendación en Diabetes:</strong> Puede diluirse en <strong>SSF 0.9%</strong> (infusión corta de 30–60 min) evitando carga glucosada."
+        }
+      }
+    },
+    {
+      id: "fluorouracilo",
+      name: "5-Fluorouracilo (5-FU)",
+      category: "Antimetabolito (Pirimidina)",
+      manual: "Manual de Farmacia Oncológica GEDEFO-SEFH & Ficha Técnica AEMPS",
+      standardDose: 400,
+      minDose: 300,
+      maxDose: 2400,
+      presets: [400, 2400],
+      mode: "editable",
+      hardCapMg: null,
+      compatibleDiluent: "Cloruro de Sodio 0.9% (SSF 0.9%) o Dextrosa al 5% (SG 5%)",
+      compatibleSub: "400 mg/m² para bolo IV (FOLFOX/FOLFIRI) o 2400 mg/m² en infusión continua de 46 h.",
+      incompatibleDiluent: "Leucovorina (Ácido folínico) en la misma bolsa, Cisplatino, Doxorrubicina, Diazepam",
+      incompatibleSub: "Precipitación inmediata por incompatibilidad de pH. Lavar vía entre fármacos.",
+      volumes: [100, 250],
+      infusionTime: "Bolo IV en 5–15 min (400 mg/m²) o Bomba/Elastómero 46 h (2400 mg/m²)",
+      stability: "NO REFRIGERAR (precipita < 15 °C). Proteger de la luz. Estable 24–48 h a temp. ambiente.",
+      specialNotes: "Verificar fenotipo/genotipo DPD previo al inicio para descartar toxicidad fatal.",
+      rules: {
+        cardiopatia: {
+          level: "critical",
+          text: "<strong>ALERTA DE CARDIOTOXICIDAD:</strong> Riesgo de vasoespasmo coronario, isquemia miocárdica o arritmias (mayor incidencia en infusión continua de 46 h). Vigilar dolor torácico y ECG."
+        },
+        hepatica: {
+          level: "warning",
+          text: "<strong>Precaución Hepática:</strong> Metabolismo principalmente hepático (dihidropirimidina deshidrogenasa). Valorar reducción si bilirrubina > 5 mg/dL."
+        }
+      }
+    },
+    {
+      id: "cisplatino",
+      name: "Cisplatino",
+      category: "Derivado de platino (1.ª gen.)",
+      manual: "Ficha Técnica FDA / AEMPS (Cisplatino) & NCCN Chemotherapy Order Templates",
+      standardDose: 75,
+      minDose: 40,
+      maxDose: 100,
+      presets: [75, 100],
+      mode: "locked",
+      hardCapMg: null,
+      lockReason: "Fármaco de estrecho margen nefrotóxico y ototóxico; dosis estándar acotada por manual.",
+      compatibleDiluent: "EXCLUSIVAMENTE Cloruro de Sodio 0.9% (SSF 0.9%)",
+      compatibleSub: "Requiere concentración de ion cloruro ≥ 0.3% para evitar hidrólisis nefrotóxica.",
+      incompatibleDiluent: "Dextrosa al 5% sin NaCl, Bicarbonato de sodio y equipos con aluminio",
+      incompatibleSub: "Sin cloruros se convierte en especies acuo-complejas altamente nefrotóxicas.",
+      volumes: [500, 1000],
+      infusionTime: "1 a 2 horas IV (con hiperhidratación previa y posterior de 1000–2000 mL SSF)",
+      stability: "Fotosensible. NO REFRIGERAR (precipita < 15 °C). Estable 24 h a temp. ambiente protegido de luz.",
+      specialNotes: "Emesis altamente probable: requiere triple profilaxis antiemética y suplemento de Mg²⁺/K⁺.",
+      rules: {
+        renal: {
+          level: "critical",
+          text: "<strong>CONTRAINDICACIÓN RENAL:</strong> Altamente nefrotóxico. Generalmente contraindicado si ClCr < 45–60 mL/min; considerar sustitución por Carboplatino según protocolo."
+        },
+        cardiopatia: {
+          level: "critical",
+          text: "<strong>RIESGO DE SOBRECARGA HÍDRICA:</strong> Requiere hiperhidratación IV vigorosa (2–3 L totales de SSF 0.9%) para mantener diuresis ≥ 100 mL/h. Evaluar FEVI y balance hídrico estricto."
+        },
+        alergia_platino: {
+          level: "critical",
+          text: "<strong>CONTRAINDICACIÓN CRÍTICA:</strong> Antecedente de alergia a derivados de platino."
+        }
+      }
+    },
+    {
+      id: "gemcitabina",
+      name: "Gemcitabina",
+      category: "Antimetabolito (Nucleósido)",
+      manual: "Ficha Técnica AEMPS / FDA (Gemzar®) & BC Cancer Drug Manual",
+      standardDose: 1000,
+      minDose: 750,
+      maxDose: 1250,
+      presets: [1000, 1250],
+      mode: "editable",
+      hardCapMg: null,
+      compatibleDiluent: "Cloruro de Sodio 0.9% (SSF 0.9%)",
+      compatibleSub: "Concentración reconstituida/diluida no debe superar 38 mg/mL.",
+      incompatibleDiluent: "Mezclas con otros citotóxicos en la misma vía",
+      incompatibleSub: "Evitar co-infusión simultánea.",
+      volumes: [250],
+      infusionTime: "30 minutos IV EXACTOS (no prolongar > 60 min)",
+      stability: "NO REFRIGERAR tras reconstituir (cristaliza irreversiblemente). Estable 24 h a 15–30 °C.",
+      specialNotes: "CRÍTICO: Prolongar la infusión más de 60 minutos satura la desoxicitidina cinasa y multiplica la toxicidad hematológica.",
+      rules: {
+        hepatica: {
+          level: "warning",
+          text: "<strong>Precaución Hepática:</strong> Monitorizar transaminasas y bilirrubina (riesgo de elevación transitoria o colestasis si bilirrubina basal > 1.6 mg/dL)."
+        },
+        renal: {
+          level: "warning",
+          text: "<strong>Monitorización Renal:</strong> Vigilar creatinina y signos de microangiopatía trombótica / síndrome hemolítico urémico."
+        }
+      }
+    },
+    {
+      id: "doxorrubicina",
+      name: "Doxorrubicina",
+      category: "Antraciclina (Citotóxico vesicante)",
+      manual: "Manual de Farmacia Oncológica SEFH / GEDEFO & Ficha Técnica FDA (Adriamycin®)",
+      standardDose: 60,
+      minDose: 40,
+      maxDose: 75,
+      presets: [50, 60],
+      mode: "locked",
+      hardCapMg: null,
+      lockReason: "Dosis acotada por manual; vigilar dosis acumulada vitalicia máxima (450–550 mg/m²).",
+      compatibleDiluent: "Cloruro de Sodio 0.9% (SSF 0.9%) o Dextrosa al 5% (SG 5%)",
+      compatibleSub: "Administrar por vía central o acceso periférico de alto flujo recién canalizado.",
+      incompatibleDiluent: "Heparina, 5-Fluorouracilo, soluciones alcalinas y aluminio",
+      incompatibleSub: "Forma precipitado inmediato con heparina y 5-FU.",
+      volumes: [100, 250],
+      infusionTime: "15 a 30 minutos IV (con comprobación continua de retorno venoso)",
+      stability: "VESICANTE SEVERO y FOTOSENSIBLE. Proteger de la luz. Estable 24 h a temp. ambiente.",
+      specialNotes: "Advertir al paciente coloración rojiza benigna en la orina durante 24–48 h.",
+      rules: {
+        cardiopatia: {
+          level: "critical",
+          text: "<strong>ALERTA DE CARDIOTOXICIDAD ACUMULATIVA:</strong> Contraindicada en insuficiencia cardíaca grave o FEVI < 50%. No superar dosis acumulada vitalicia de 450 mg/m² (400 mg/m² si recibió radioterapia mediastínica)."
+        },
+        hepatica: {
+          level: "critical",
+          text: "<strong>REDUCCIÓN HEPÁTICA OBLIGATORIA:</strong> Eliminación biliar >80%. Si bilirrubina 1.2–3.0 mg/dL reducir dosis al 50%; si 3.1–5.0 mg/dL reducir al 25%; contraindicada si > 5.0 mg/dL."
+        },
+        diabetes: {
+          level: "safe",
+          text: "<strong>Selección de Vehículo:</strong> Preferir <strong>SSF 0.9%</strong> como diluyente en pacientes diabéticos."
+        }
+      }
+    },
+    {
+      id: "ciclofosfamida",
+      name: "Ciclofosfamida",
+      category: "Agente alquilante (Mostaza nitrogenada)",
+      manual: "BC Cancer Drug Manual (Cyclophosphamide) & Manual SEFH / GEDEFO",
+      standardDose: 600,
+      minDose: 400,
+      maxDose: 1000,
+      presets: [600, 750],
+      mode: "editable",
+      hardCapMg: null,
+      compatibleDiluent: "Cloruro de Sodio 0.9% (SSF 0.9%) o Dextrosa al 5% (SG 5%)",
+      compatibleSub: "Asegurar hidratación oral o IV adecuada antes y 24 h después de la dosis.",
+      incompatibleDiluent: "Alcohol bencílico (en diluyentes bacteriostáticos)",
+      incompatibleSub: "Acelera la descomposición hidrolítica.",
+      volumes: [250, 500],
+      infusionTime: "30 a 60 minutos IV",
+      stability: "Estable 24 h a temperatura ambiente o hasta 6 días refrigerado (2–8 °C).",
+      specialNotes: "Prevención de cistitis hemorrágica mediante hidratación abundante (y Mesna en dosis altas).",
+      rules: {
+        renal: {
+          level: "warning",
+          text: "<strong>Precaución Renal:</strong> Metabolitos activos (acroleína) se excretan por vía renal. Ajustar si ClCr < 30 mL/min y garantizar diuresis."
+        },
+        cardiopatia: {
+          level: "warning",
+          text: "<strong>Control Hídrico:</strong> Vigilar balance de líquidos en pacientes con insuficiencia cardíaca durante protocolos de hidratación."
+        }
+      }
+    },
+    {
+      id: "vincristina",
+      name: "Vincristina",
+      category: "Alcaloide de la Vinca (Vesicante)",
+      manual: "ISMP Best Practices / OMS & Manual de Farmacia Oncológica SEFH-GEDEFO",
+      standardDose: 1.4,
+      minDose: 1.0,
+      maxDose: 1.4,
+      presets: [1.4],
+      mode: "locked",
+      hardCapMg: 2.0,
+      lockReason: "TOPE MÁXIMO ABSOLUTO DE 2.0 mg POR DOSIS (independiente de la SC) para prevenir neurotoxicidad severa.",
+      compatibleDiluent: "Cloruro de Sodio 0.9% (SSF 0.9%) o Dextrosa al 5% (SG 5%) en minibolsa",
+      compatibleSub: "Recomendación ISMP/OMS: dispensar siempre en minibolsa de 25–50 mL.",
+      incompatibleDiluent: "VÍA INTRATECAL (MORTAL) y Furosemida en la misma línea",
+      incompatibleSub: "SOLO USO INTRAVENOSO. La administración intratecal es invariablemente fatal.",
+      volumes: [25, 50],
+      infusionTime: "5 a 10 minutos IV en minibolsa (vigilancia estrecha de extravasación)",
+      stability: "FOTOSENSIBLE y VESICANTE SEVERO. Conservar en refrigeración (2–8 °C) protegido de luz.",
+      specialNotes: "Etiquetar obligatoriamente: 'EXCLUSIVO USO INTRAVENOSO - MORTAL POR OTRAS VÍAS'.",
+      rules: {
+        hepatica: {
+          level: "critical",
+          text: "<strong>AJUSTE HEPÁTICO OBLIGATORIO:</strong> Eliminación biliar predominante. Reducir la dosis en un 50% si la bilirrubina directa es > 3.0 mg/dL."
+        }
       }
     }
-  } catch (error) {
-    console.warn('No se pudo leer localStorage, cargando manual por defecto.', error);
+  ];
+
+  // Preloaded Combination Protocols
+  const PROTOCOLS = [
+    {
+      id: "mfolfox6",
+      name: "mFOLFOX6",
+      indication: "Cáncer Colorrectal (Adyuvante / Metastásico · Cada 14 días)",
+      items: [
+        { drugId: "oxaliplatino", dose: 85, note: "Día 1 · 2 h en SG 5%" },
+        { drugId: "fluorouracilo", dose: 400, note: "Día 1 · Bolo IV" },
+        { drugId: "fluorouracilo", dose: 2400, note: "Días 1–2 · Infusión 46 h" }
+      ]
+    },
+    {
+      id: "folfiri",
+      name: "FOLFIRI",
+      indication: "Cáncer Colorrectal / Gástrico (Cada 14 días)",
+      items: [
+        { drugId: "irinotecan", dose: 180, note: "Día 1 · 90 min IV" },
+        { drugId: "fluorouracilo", dose: 400, note: "Día 1 · Bolo IV" },
+        { drugId: "fluorouracilo", dose: 2400, note: "Días 1–2 · Infusión 46 h" }
+      ]
+    },
+    {
+      id: "ac",
+      name: "Esquema AC",
+      indication: "Cáncer de Mama (Doxorrubicina + Ciclofosfamida · Cada 21 días)",
+      items: [
+        { drugId: "doxorrubicina", dose: 60, note: "Día 1 · 15–30 min IV" },
+        { drugId: "ciclofosfamida", dose: 600, note: "Día 1 · 30–60 min IV" }
+      ]
+    },
+    {
+      id: "carbo_taxol",
+      name: "Carboplatino + Paclitaxel",
+      indication: "Cáncer de Pulmón / Ovario / Endometrio (Cada 21 días)",
+      items: [
+        { drugId: "paclitaxel", dose: 175, note: "Día 1 · 3 h sin PVC + filtro 0.22 µm" },
+        { drugId: "carboplatino", dose: 360, note: "Día 1 · 30–60 min (verificar AUC Calvert)" }
+      ]
+    }
+  ];
+
+  // Application State
+  let customDrugs = loadCustomDrugs();
+  let allDrugs = [...DEFAULT_DRUGS, ...customDrugs];
+  let state = {
+    patientId: "",
+    weight: 70,
+    height: 170,
+    bmi: 24.22,
+    bsaMosteller: 1.82,
+    bsaDubois: 1.81,
+    conditions: new Set(),
+    selectedDrugId: "oxaliplatino",
+    appliedDosePerM2: 85,
+    selectedVolume: 250,
+    unlockedOverride: false,
+    activeFilter: "all",
+    searchQuery: "",
+    activeProtocolId: null
+  };
+
+  // DOM Elements
+  const elWeight = document.getElementById("weightInput");
+  const elHeight = document.getElementById("heightInput");
+  const elPatientId = document.getElementById("patientIdInput");
+  const elBmiValue = document.getElementById("bmiValue");
+  const elBmiBadge = document.getElementById("bmiCategoryBadge");
+  const elBsaMosteller = document.getElementById("bsaMostellerValue");
+  const elBsaDubois = document.getElementById("bsaDuboisBadge");
+  const elConditionsContainer = document.getElementById("conditionsContainer");
+  const elActiveCondCount = document.getElementById("activeConditionsCount");
+  const elDrugGrid = document.getElementById("drugGrid");
+  const elDrugSearch = document.getElementById("drugSearchInput");
+  const elFilterPills = document.getElementById("filterPills");
+  const elProtocolsBar = document.getElementById("protocolsBar");
+  const elProtocolSummaryBox = document.getElementById("protocolSummaryBox");
+  const elCatalogCounter = document.getElementById("catalogCounterBadge");
+
+  function loadCustomDrugs() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
   }
-  return [...DEFAULT_DRUGS];
-}
 
-function saveDrugs() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.drugs));
-  } catch (error) {
-    console.warn('No se pudo guardar en localStorage.', error);
-  }
-}
-
-function calculateMostellerBSA(weightKg, heightCm) {
-  if (!weightKg || !heightCm || weightKg <= 0 || heightCm <= 0) return 0;
-  return Math.sqrt((heightCm * weightKg) / 3600);
-}
-
-function calculateBMI(weightKg, heightCm) {
-  if (!weightKg || !heightCm || weightKg <= 0 || heightCm <= 0) return 0;
-  const heightM = heightCm / 100;
-  return weightKg / (heightM * heightM);
-}
-
-function classifyBMI(bmi) {
-  if (bmi <= 0) return { label: 'Sin datos', cls: 'badge-blue' };
-  if (bmi < 18.5) return { label: 'Bajo peso', cls: 'badge-amber' };
-  if (bmi < 25) return { label: 'Normopeso', cls: 'badge-green' };
-  if (bmi < 30) return { label: 'Sobrepeso', cls: 'badge-amber' };
-  return { label: 'Obesidad', cls: 'badge-red' };
-}
-
-function updateAnthropometryUI() {
-  const bsa = calculateMostellerBSA(state.weight, state.height);
-  const bmi = calculateBMI(state.weight, state.height);
-  const bmiMeta = classifyBMI(bmi);
-
-  document.getElementById('val-bsa').textContent = bsa.toFixed(2);
-  document.getElementById('val-bmi').textContent = bmi.toFixed(1);
-
-  const badge = document.getElementById('badge-bmi');
-  badge.textContent = bmiMeta.label;
-  badge.className = `status-badge ${bmiMeta.cls}`;
-
-  const bsaNote = document.getElementById('bsa-cap-note');
-  if (bsa > 2.0) {
-    bsaNote.textContent = 'SC > 2.00 m²: Verificar política institucional de tope en obesidad';
-  } else {
-    bsaNote.textContent = 'Valor utilizado para cálculo de mg totales';
-  }
-}
-
-function renderCatalog() {
-  const container = document.getElementById('drug-catalog');
-  const query = state.searchQuery.trim().toLowerCase();
-
-  const filtered = state.drugs.filter(drug =>
-    drug.name.toLowerCase().includes(query) ||
-    drug.source.toLowerCase().includes(query) ||
-    drug.compatibleDiluent.toLowerCase().includes(query)
-  );
-
-  if (filtered.length === 0) {
-    container.innerHTML = `<div class="empty-state">No se encontraron medicamentos con "${escapeHtml(state.searchQuery)}".</div>`;
-    return;
+  function saveCustomDrugs() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(customDrugs));
+    allDrugs = [...DEFAULT_DRUGS, ...customDrugs];
+    elCatalogCounter.textContent = `${allDrugs.length} fármacos en vademécum`;
   }
 
-  container.innerHTML = filtered.map(drug => {
-    const isSelected = state.selectedIds.includes(drug.id);
-    return `
-      <button type="button" class="drug-card ${isSelected ? 'selected' : ''}" data-drug-id="${drug.id}">
-        <div class="drug-card-top">
-          <span class="drug-name">${escapeHtml(drug.name)}</span>
-          <span class="drug-dose-tag tabular">${drug.standardDose} mg/m²</span>
-        </div>
-        <div class="drug-meta">
-          <span>${escapeHtml(drug.source)}</span>
-          <span class="lock-pill ${drug.editable ? 'editable' : 'locked'}">
-            ${drug.editable ? 'Ajustable' : '🔒 Dosis fija'}
-          </span>
-        </div>
+  function getSelectedDrug() {
+    return allDrugs.find(d => d.id === state.selectedDrugId) || allDrugs[0];
+  }
+
+  // Step 1: Anthropometry Calculation
+  function calculateAnthropometrics() {
+    const w = parseFloat(elWeight.value);
+    const h = parseFloat(elHeight.value);
+
+    const validW = !isNaN(w) && w >= 15 && w <= 300;
+    const validH = !isNaN(h) && h >= 80 && h <= 250;
+
+    elWeight.classList.toggle("invalid", !validW);
+    elHeight.classList.toggle("invalid", !validH);
+
+    if (!validW || !validH) {
+      state.bmi = 0;
+      state.bsaMosteller = 0;
+      state.bsaDubois = 0;
+      elBmiValue.innerHTML = `-- <span class="metric-unit">kg/m²</span>`;
+      elBmiBadge.textContent = "Dato fuera de rango";
+      elBmiBadge.className = "metric-badge badge-red";
+      elBsaMosteller.innerHTML = `-- <span class="metric-unit">m²</span>`;
+      elBsaDubois.textContent = "Du Bois: -- m²";
+      renderStep3();
+      renderProtocols();
+      return;
+    }
+
+    state.weight = w;
+    state.height = h;
+
+    const hMeters = h / 100;
+    state.bmi = w / (hMeters * hMeters);
+    state.bsaMosteller = Math.sqrt((h * w) / 3600);
+    state.bsaDubois = 0.007184 * Math.pow(w, 0.425) * Math.pow(h, 0.725);
+
+    elBmiValue.innerHTML = `${state.bmi.toFixed(1)} <span class="metric-unit">kg/m²</span>`;
+    elBsaMosteller.innerHTML = `${state.bsaMosteller.toFixed(2)} <span class="metric-unit">m²</span>`;
+    elBsaDubois.textContent = `Du Bois: ${state.bsaDubois.toFixed(2)} m²`;
+
+    // WHO BMI Classification
+    let bmiCat = "Normopeso";
+    let badgeClass = "badge-green";
+    if (state.bmi < 18.5) {
+      bmiCat = "Bajo peso (<18.5)";
+      badgeClass = "badge-amber";
+    } else if (state.bmi < 25) {
+      bmiCat = "Normopeso (18.5–24.9)";
+      badgeClass = "badge-green";
+    } else if (state.bmi < 30) {
+      bmiCat = "Sobrepeso (25.0–29.9)";
+      badgeClass = "badge-amber";
+    } else if (state.bmi < 35) {
+      bmiCat = "Obesidad Grado I (30–34.9)";
+      badgeClass = "badge-amber";
+    } else if (state.bmi < 40) {
+      bmiCat = "Obesidad Grado II (35–39.9)";
+      badgeClass = "badge-red";
+    } else {
+      bmiCat = "Obesidad Grado III (≥40)";
+      badgeClass = "badge-red";
+    }
+
+    elBmiBadge.textContent = bmiCat;
+    elBmiBadge.className = `metric-badge ${badgeClass}`;
+
+    renderStep3();
+    renderProtocols();
+  }
+
+  // Clinical Condition Toggles
+  function setupConditions() {
+    const pills = elConditionsContainer.querySelectorAll(".condition-pill");
+    pills.forEach(pill => {
+      const toggle = () => {
+        const cond = pill.dataset.cond;
+        if (state.conditions.has(cond)) {
+          state.conditions.delete(cond);
+          pill.classList.remove("active");
+          pill.setAttribute("aria-checked", "false");
+        } else {
+          state.conditions.add(cond);
+          pill.classList.add("active");
+          pill.setAttribute("aria-checked", "true");
+        }
+        const count = state.conditions.size;
+        elActiveCondCount.textContent = `${count} activa${count === 1 ? "" : "s"}`;
+        elActiveCondCount.className = `metric-badge ${count > 0 ? "badge-amber" : "badge-neutral"}`;
+        renderStep3();
+      };
+
+      pill.addEventListener("click", toggle);
+      pill.addEventListener("keydown", e => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          toggle();
+        }
+      });
+    });
+  }
+
+  // Render Quick Protocols
+  function renderProtocols() {
+    elProtocolsBar.innerHTML = PROTOCOLS.map(p => `
+      <button type="button" class="protocol-chip ${state.activeProtocolId === p.id ? "active" : ""}" data-proto="${p.id}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        ${p.name}
       </button>
-    `;
-  }).join('');
-}
+    `).join("");
 
-function buildClinicalAlerts(drug) {
-  const alerts = [];
-  const c = state.conditions;
-  const usesDextrose = /dextrosa/i.test(drug.compatibleDiluent);
-  const highVolume = /500|1000/.test(drug.volume);
-
-  if (c.has('platinum_allergy') && drug.flags?.platinum) {
-    alerts.push({
-      level: 'danger',
-      text: `CONTRAINDICACIÓN CRÍTICA: Paciente con alergia registrada a derivados de platino. ${drug.name} es un compuesto platinado; verificar protocolo de desensibilización o suspensión.`
+    elProtocolsBar.querySelectorAll(".protocol-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const protoId = btn.dataset.proto;
+        state.activeProtocolId = state.activeProtocolId === protoId ? null : protoId;
+        renderProtocols();
+        if (state.activeProtocolId) {
+          const proto = PROTOCOLS.find(x => x.id === state.activeProtocolId);
+          if (proto && proto.items.length > 0) {
+            selectDrug(proto.items[0].drugId, proto.items[0].dose);
+          }
+        }
+      });
     });
-  }
 
-  if (c.has('diabetes') && usesDextrose) {
-    alerts.push({
-      level: 'warning',
-      text: `Alerta Glucémica (Diabetes): ${drug.name} utiliza ${drug.compatibleDiluent}. Realizar monitoreo de glucosa capilar y ajuste de esquema insulínico durante la infusión.`
-    });
-  }
-
-  if (c.has('renal') && drug.flags?.renalRisk) {
-    alerts.push({
-      level: 'warning',
-      text: `Precaución en Insuficiencia Renal: ${drug.name} requiere evaluación de Tasa de Filtración Glomerular (TFG/CrCl) y posible reducción porcentual de dosis.`
-    });
-  }
-
-  if (c.has('hepatic') && drug.flags?.hepaticRisk) {
-    alerts.push({
-      level: 'warning',
-      text: `Precaución en Insuficiencia Hepática: Verificar bilirrubinas y transaminasas antes de administrar ${drug.name} por metabolismo/eliminación hepatobiliar.`
-    });
-  }
-
-  if (c.has('cardiac') && (drug.flags?.cardiacRisk || highVolume)) {
-    alerts.push({
-      level: 'warning',
-      text: `Cardiopatía / Sobrecarga Hídrica: Vigilar volumen total de dilución (${drug.volume}) y función ventricular/ritmo cardíaco durante la infusión de ${drug.name}.`
-    });
-  }
-
-  if (drug.photosensitive) {
-    alerts.push({
-      level: 'info',
-      text: `Fotosensibilidad: Proteger la bolsa y el equipo de infusión de la luz directa durante toda la administración.`
-    });
-  }
-
-  return alerts;
-}
-
-function renderDosingPanels() {
-  const container = document.getElementById('active-dosing-container');
-  const bsa = calculateMostellerBSA(state.weight, state.height);
-
-  if (state.selectedIds.length === 0) {
-    container.innerHTML = `
-      <div class="empty-state">
-        Selecciona uno o varios medicamentos en el <strong>Paso 2</strong> (o elige un esquema <strong>FOLFOX / FOLFIRI</strong>) para calcular dosis y preparación.
-      </div>
-    `;
-    return;
-  }
-
-  container.innerHTML = state.selectedIds.map(id => {
-    const drug = state.drugs.find(d => d.id === id);
-    if (!drug) return '';
-
-    const pct = state.adjustments[id] ?? 100;
-    const isUnlocked = drug.editable || state.unlockedIds.has(id);
-    const effectiveDosePerM2 = (drug.standardDose * pct) / 100;
-    const rawTotalMg = effectiveDosePerM2 * bsa;
-    const isCapped = drug.maxCapMg && rawTotalMg > drug.maxCapMg;
-    const finalTotalMg = isCapped ? drug.maxCapMg : rawTotalMg;
-    const alerts = buildClinicalAlerts(drug);
-
-    return `
-      <article class="dose-panel" data-panel-id="${drug.id}">
-        <div class="dose-panel-header">
-          <div class="dose-title-block">
-            <h3>
-              <span>${escapeHtml(drug.name)}</span>
-              <span class="source-tag">${escapeHtml(drug.source)}</span>
-            </h3>
-          </div>
-          <button type="button" class="btn btn-secondary btn-remove-drug no-print" data-remove-id="${drug.id}">
-            Quitar fármaco
-          </button>
-        </div>
-
-        <div class="dose-calculation-grid">
-          <div class="control-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:0.86rem;">Dosis de Manual: ${drug.standardDose} mg/m²</strong>
-              <span style="font-size:0.82rem;color:var(--text-secondary);">Ajuste aplicado: <strong>${pct}%</strong></span>
-            </div>
-
-            ${!drug.editable ? `
-              <div class="lock-notice">
-                <div class="lock-notice-top">
-                  <span><strong>🔒 Dosis única / Tope fijo según manual:</strong> No admite reducción libre sin validación médica explícita.</span>
-                  ${!isUnlocked ? `
-                    <button type="button" class="btn-preset" data-unlock-id="${drug.id}">Desbloquear ajuste</button>
-                  ` : `
-                    <span class="status-badge badge-amber">Edición habilitada bajo confirmación</span>
-                  `}
-                </div>
-              </div>
-            ` : ''}
-
-            <div class="slider-row">
-              <input type="range" min="50" max="120" step="5" value="${pct}"
-                data-slider-id="${drug.id}" ${!isUnlocked ? 'disabled' : ''}>
-              <input type="number" class="pct-input" min="25" max="150" step="1" value="${pct}"
-                data-input-pct-id="${drug.id}" ${!isUnlocked ? 'disabled' : ''}>
-              <span style="font-weight:700;font-size:0.86rem;">%</span>
-            </div>
-
-            <div class="preset-btns">
-              ${[100, 80, 75].map(preset => `
-                <button type="button" class="btn-preset ${pct === preset ? 'active' : ''}"
-                  data-preset-id="${drug.id}" data-preset-val="${preset}" ${!isUnlocked ? 'disabled' : ''}>
-                  ${preset}% ${preset === 100 ? '(Estándar)' : '(Reducción)'}
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="result-box">
-            <span class="metric-label">Dosis Total Calculada para Preparación</span>
-            <div class="formula-breakdown tabular">
-              ${effectiveDosePerM2.toFixed(1)} mg/m² × ${bsa.toFixed(2)} m² = ${rawTotalMg.toFixed(1)} mg
-            </div>
-            <div class="total-mg-display tabular">${finalTotalMg.toFixed(1)} mg</div>
-            ${isCapped ? `
-              <div class="cap-warning">
-                ⚠️ Tope máximo de manual aplicado: ${drug.maxCapMg} mg (cálculo bruto: ${rawTotalMg.toFixed(1)} mg).
-              </div>
-            ` : ''}
-          </div>
-        </div>
-
-        <div class="dilution-grid">
-          <div class="dilution-item compatible">
-            <span class="dilution-label">Diluyente Compatible</span>
-            <span class="dilution-val">${escapeHtml(drug.compatibleDiluent)}</span>
-          </div>
-          <div class="dilution-item incompatible">
-            <span class="dilution-label">Diluyente Incompatible</span>
-            <span class="dilution-val">${escapeHtml(drug.incompatibleDiluent)}</span>
-          </div>
-          <div class="dilution-item">
-            <span class="dilution-label">Volumen de Preparación</span>
-            <span class="dilution-val">${escapeHtml(drug.volume)}</span>
-          </div>
-          <div class="dilution-item">
-            <span class="dilution-label">Tiempo de Infusión</span>
-            <span class="dilution-val">${escapeHtml(drug.infusionTime)}</span>
-          </div>
-        </div>
-
-        ${drug.notes ? `
-          <div style="font-size:0.84rem;color:var(--text-secondary);background:rgba(0,0,0,0.03);padding:10px 12px;border-radius:10px;">
-            <strong>Notas de Preparación:</strong> ${escapeHtml(drug.notes)}
-          </div>
-        ` : ''}
-
-        ${alerts.length > 0 ? `
-          <div class="alerts-stack">
-            ${alerts.map(a => `
-              <div class="alert-banner alert-${a.level}">
-                <span>${a.level === 'danger' ? '🚨' : a.level === 'warning' ? '⚠️' : 'ℹ️'}</span>
-                <span>${escapeHtml(a.text)}</span>
-              </div>
-            `).join('')}
-          </div>
-        ` : ''}
-      </article>
-    `;
-  }).join('');
-}
-
-function renderAll() {
-  updateAnthropometryUI();
-  renderCatalog();
-  renderDosingPanels();
-}
-
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function toggleDrugSelection(drugId) {
-  const index = state.selectedIds.indexOf(drugId);
-  if (index >= 0) {
-    state.selectedIds.splice(index, 1);
-  } else {
-    state.selectedIds.push(drugId);
-    if (state.adjustments[drugId] === undefined) {
-      state.adjustments[drugId] = 100;
+    if (!state.activeProtocolId) {
+      elProtocolSummaryBox.classList.remove("visible");
+      return;
     }
+
+    const proto = PROTOCOLS.find(x => x.id === state.activeProtocolId);
+    if (!proto) return;
+
+    document.getElementById("protocolTitle").textContent = `Protocolo ${proto.name}`;
+    document.getElementById("protocolIndication").textContent = proto.indication;
+
+    const listEl = document.getElementById("protocolDrugsList");
+    listEl.innerHTML = proto.items.map(item => {
+      const drug = allDrugs.find(d => d.id === item.drugId);
+      if (!drug) return "";
+      const rawTotal = item.dose * state.bsaMosteller;
+      const finalMg = drug.hardCapMg && rawTotal > drug.hardCapMg ? drug.hardCapMg : rawTotal;
+      return `
+        <div class="protocol-drug-item" data-drug="${drug.id}" data-dose="${item.dose}">
+          <div>
+            <strong>${drug.name}</strong> · <span class="tabular" style="color:var(--apple-blue); font-weight:700;">${finalMg.toFixed(1)} mg</span>
+            <div style="font-size:11px; color:var(--text-secondary);">${item.dose} mg/m² (${item.note})</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll(".protocol-drug-item").forEach(card => {
+      card.addEventListener("click", () => {
+        selectDrug(card.dataset.drug, parseFloat(card.dataset.dose));
+      });
+    });
+
+    elProtocolSummaryBox.classList.add("visible");
   }
-  renderAll();
-}
 
-function applyRegimen(regimenKey) {
-  const ids = REGIMENS[regimenKey];
-  if (!ids) return;
-  state.selectedIds = [...ids];
-  ids.forEach(id => {
-    if (state.adjustments[id] === undefined) {
-      state.adjustments[id] = 100;
+  document.getElementById("btnCloseProtocol").addEventListener("click", () => {
+    state.activeProtocolId = null;
+    renderProtocols();
+  });
+
+  // Render Drug Catalog Grid
+  function renderDrugCatalog() {
+    const q = state.searchQuery.trim().toLowerCase();
+    const filtered = allDrugs.filter(d => {
+      const matchesQuery =
+        !q ||
+        d.name.toLowerCase().includes(q) ||
+        d.category.toLowerCase().includes(q) ||
+        d.manual.toLowerCase().includes(q);
+
+      if (!matchesQuery) return false;
+      if (state.activeFilter === "editable") return d.mode === "editable";
+      if (state.activeFilter === "locked") return d.mode === "locked";
+      if (state.activeFilter === "custom") return Boolean(d.isCustom);
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      elDrugGrid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:24px; color:var(--text-secondary); font-size:13.5px;">No se encontraron fármacos con los filtros actuales.</div>`;
+      return;
     }
-  });
-  renderAll();
-}
 
-function setupEventListeners() {
-  const weightInput = document.getElementById('input-weight');
-  const heightInput = document.getElementById('input-height');
+    elDrugGrid.innerHTML = filtered.map(drug => {
+      const isSelected = drug.id === state.selectedDrugId;
+      const modeBadge = drug.mode === "locked"
+        ? `<span class="metric-badge badge-amber" style="margin-top:0; font-size:10px;">🔒 Tope/Candado</span>`
+        : `<span class="metric-badge badge-blue" style="margin-top:0; font-size:10px;">Ajustable</span>`;
 
-  weightInput.addEventListener('input', () => {
-    state.weight = parseFloat(weightInput.value) || 0;
-    updateAnthropometryUI();
-    renderDosingPanels();
-  });
+      return `
+        <div class="drug-card ${isSelected ? "selected" : ""}" data-id="${drug.id}" role="button" tabindex="0">
+          <div>
+            <div class="drug-card-top">
+              <div class="drug-card-name">${drug.name}</div>
+              ${modeBadge}
+            </div>
+            <div class="drug-card-cat">${drug.category}</div>
+          </div>
+          <div>
+            <div class="drug-card-dose tabular">${drug.standardDose} mg/m² ${drug.hardCapMg ? `(Máx. ${drug.hardCapMg} mg)` : ""}</div>
+            <div class="drug-card-manual" title="${drug.manual}">Ref: ${drug.manual}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
 
-  heightInput.addEventListener('input', () => {
-    state.height = parseFloat(heightInput.value) || 0;
-    updateAnthropometryUI();
-    renderDosingPanels();
-  });
+    elDrugGrid.querySelectorAll(".drug-card").forEach(card => {
+      const handler = () => selectDrug(card.dataset.id);
+      card.addEventListener("click", handler);
+      card.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handler();
+        }
+      });
+    });
+  }
 
-  document.getElementById('conditions-list').addEventListener('change', (e) => {
-    if (e.target.matches('input[type="checkbox"]')) {
-      if (e.target.checked) {
-        state.conditions.add(e.target.value);
+  function selectDrug(drugId, overrideDose = null) {
+    const drug = allDrugs.find(d => d.id === drugId);
+    if (!drug) return;
+
+    state.selectedDrugId = drug.id;
+    state.appliedDosePerM2 = overrideDose !== null ? overrideDose : drug.standardDose;
+    state.selectedVolume = drug.volumes && drug.volumes.length > 0 ? drug.volumes[0] : 250;
+    state.unlockedOverride = false;
+
+    renderDrugCatalog();
+    renderStep3();
+  }
+
+  // Compute Final Dose & Render Step 3
+  function getComputedDoseData(drug) {
+    const bsa = state.bsaMosteller;
+    const rawMg = state.appliedDosePerM2 * bsa;
+    let finalMg = rawMg;
+    let capApplied = false;
+
+    if (drug.hardCapMg && rawMg > drug.hardCapMg) {
+      finalMg = drug.hardCapMg;
+      capApplied = true;
+    }
+
+    const pct = drug.standardDose > 0 ? (state.appliedDosePerM2 / drug.standardDose) * 100 : 100;
+    return { rawMg, finalMg, capApplied, pct };
+  }
+
+  function renderStep3() {
+    const drug = getSelectedDrug();
+    if (!drug) return;
+
+    document.getElementById("selDrugName").textContent = drug.name;
+    document.getElementById("selDrugCategory").textContent = drug.category;
+    document.getElementById("selDrugManualText").textContent = `Manual: ${drug.manual}`;
+    document.getElementById("selDrugStdDose").textContent = `${drug.standardDose} mg/m²`;
+
+    const btnDelete = document.getElementById("btnDeleteCustomDrug");
+    btnDelete.style.display = drug.isCustom ? "inline-flex" : "none";
+
+    const { rawMg, finalMg, capApplied, pct } = getComputedDoseData(drug);
+    const totalEl = document.getElementById("totalDoseMg");
+    const formulaEl = document.getElementById("doseFormulaText");
+    const capNoticeEl = document.getElementById("capNoticeText");
+
+    if (state.bsaMosteller <= 0) {
+      totalEl.textContent = "-- mg";
+      formulaEl.textContent = "Ingresa peso y talla válidos en el Paso 1";
+      capNoticeEl.textContent = "";
+    } else {
+      totalEl.textContent = `${finalMg.toFixed(2)} mg`;
+      formulaEl.textContent = `${state.appliedDosePerM2} mg/m² × ${state.bsaMosteller.toFixed(2)} m² (${pct.toFixed(0)}%)`;
+      if (capApplied) {
+        capNoticeEl.textContent = `⚠️ Tope absoluto aplicado: ${drug.hardCapMg} mg máx. (cálculo sin tope: ${rawMg.toFixed(2)} mg)`;
       } else {
-        state.conditions.delete(e.target.value);
+        capNoticeEl.textContent = "";
       }
-      renderDosingPanels();
     }
-  });
 
-  document.getElementById('search-drug').addEventListener('input', (e) => {
-    state.searchQuery = e.target.value;
-    renderCatalog();
-  });
+    // Dosing Controls (Editable vs Locked)
+    const controlArea = document.getElementById("dosingControlArea");
+    if (drug.mode === "editable" || state.unlockedOverride) {
+      const minD = drug.minDose || Math.round(drug.standardDose * 0.5);
+      const maxD = drug.maxDose || Math.round(drug.standardDose * 1.25);
 
-  document.querySelectorAll('[data-regimen]').forEach(btn => {
-    btn.addEventListener('click', () => applyRegimen(btn.dataset.regimen));
-  });
+      const presetsHtml = (drug.presets && drug.presets.length > 1)
+        ? drug.presets.map(p => `<button type="button" class="pct-btn ${state.appliedDosePerM2 === p ? "active" : ""}" data-preset="${p}">${p} mg/m²</button>`).join("")
+        : "";
 
-  document.getElementById('btn-clear-selection').addEventListener('click', () => {
-    state.selectedIds = [];
-    renderAll();
-  });
+      controlArea.innerHTML = `
+        <div class="slider-container">
+          <div class="slider-header">
+            <span style="font-size:13px; font-weight:700; color:var(--text-primary);">
+              Dosis Aplicada (mg/m²)
+              ${state.unlockedOverride ? `<span class="badge-amber metric-badge" style="margin-top:0; margin-left:6px;">Desbloqueo médico activo</span>` : ""}
+            </span>
+            <input type="number" id="doseNumericInput" class="dose-inline-input tabular" value="${state.appliedDosePerM2}" min="${minD}" max="${maxD}" step="0.1" />
+          </div>
 
-  document.getElementById('drug-catalog').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-drug-id]');
-    if (card) {
-      toggleDrugSelection(card.dataset.drugId);
+          <input type="range" id="doseRangeSlider" min="${minD}" max="${maxD}" step="0.5" value="${Math.min(Math.max(state.appliedDosePerM2, minD), maxD)}" />
+
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-tertiary);" class="tabular">
+            <span>Mín. manual: ${minD} mg/m²</span>
+            <span>Máx. manual: ${maxD} mg/m²</span>
+          </div>
+
+          <div class="pct-buttons">
+            <button type="button" class="pct-btn" data-pct="100">100% (${drug.standardDose})</button>
+            <button type="button" class="pct-btn" data-pct="80">80% (${(drug.standardDose * 0.8).toFixed(1)})</button>
+            <button type="button" class="pct-btn" data-pct="75">75% (${(drug.standardDose * 0.75).toFixed(1)})</button>
+            ${presetsHtml}
+            ${state.unlockedOverride ? `<button type="button" class="pct-btn" id="btnRelockDose" style="border-color:var(--apple-amber); color:var(--apple-amber-dark);">🔒 Bloquear</button>` : ""}
+          </div>
+        </div>
+      `;
+
+      const slider = document.getElementById("doseRangeSlider");
+      const numInput = document.getElementById("doseNumericInput");
+
+      slider.addEventListener("input", () => {
+        state.appliedDosePerM2 = parseFloat(slider.value);
+        numInput.value = state.appliedDosePerM2;
+        updateDoseNumbersOnly();
+      });
+
+      numInput.addEventListener("input", () => {
+        const val = parseFloat(numInput.value);
+        if (!isNaN(val) && val > 0) {
+          state.appliedDosePerM2 = val;
+          slider.value = Math.min(Math.max(val, minD), maxD);
+          updateDoseNumbersOnly();
+        }
+      });
+
+      controlArea.querySelectorAll("[data-pct]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const p = parseFloat(btn.dataset.pct);
+          state.appliedDosePerM2 = parseFloat(((drug.standardDose * p) / 100).toFixed(1));
+          renderStep3();
+        });
+      });
+
+      controlArea.querySelectorAll("[data-preset]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.appliedDosePerM2 = parseFloat(btn.dataset.preset);
+          renderStep3();
+        });
+      });
+
+      const relockBtn = document.getElementById("btnRelockDose");
+      if (relockBtn) {
+        relockBtn.addEventListener("click", () => {
+          state.unlockedOverride = false;
+          state.appliedDosePerM2 = drug.standardDose;
+          renderStep3();
+        });
+      }
+    } else {
+      // Locked Mode UI
+      controlArea.innerHTML = `
+        <div class="lock-panel">
+          <div class="lock-header">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Dosis Acotada por Manual Farmacológico</span>
+          </div>
+          <p style="font-size:12.5px; color:var(--text-secondary); line-height:1.45;">
+            ${drug.lockReason || "Este fármaco tiene restricción de modificación libre según protocolo estándar."}
+          </p>
+          <div>
+            <button type="button" class="btn btn-amber btn-sm" id="btnUnlockOverride">
+              Desbloquear bajo criterio médico
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("btnUnlockOverride").addEventListener("click", () => {
+        if (confirm(`CONFIRMACIÓN CLÍNICA:\n\n¿Desea habilitar el ajuste manual para ${drug.name} bajo responsabilidad y prescripción médica explícita?`)) {
+          state.unlockedOverride = true;
+          renderStep3();
+        }
+      });
     }
-  });
 
-  const dosingContainer = document.getElementById('active-dosing-container');
+    // Render Clinical Cross-Alerts
+    renderClinicalAlerts(drug);
 
-  dosingContainer.addEventListener('click', (e) => {
-    const removeBtn = e.target.closest('[data-remove-id]');
-    if (removeBtn) {
-      toggleDrugSelection(removeBtn.dataset.removeId);
+    // Render Preparation & Dilution Tiles
+    document.getElementById("prepCompatible").textContent = drug.compatibleDiluent;
+    document.getElementById("prepCompatibleSub").textContent = drug.compatibleSub || "";
+
+    document.getElementById("prepIncompatible").textContent = drug.incompatibleDiluent;
+    document.getElementById("prepIncompatibleSub").textContent = drug.incompatibleSub || "";
+
+    document.getElementById("prepVolumeTime").textContent = `${state.selectedVolume} mL · ${drug.infusionTime}`;
+
+    const volContainer = document.getElementById("volumeChipsContainer");
+    volContainer.innerHTML = (drug.volumes || [250]).map(v => `
+      <button type="button" class="vol-chip tabular ${state.selectedVolume === v ? "active" : ""}" data-vol="${v}">${v} mL</button>
+    `).join("");
+
+    volContainer.querySelectorAll(".vol-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        state.selectedVolume = parseInt(chip.dataset.vol, 10);
+        renderStep3();
+      });
+    });
+
+    const conc = state.selectedVolume > 0 && state.bsaMosteller > 0 ? (finalMg / state.selectedVolume) : 0;
+    document.getElementById("prepFinalConc").textContent = conc > 0
+      ? `Concentración final estimada: ${conc.toFixed(3)} mg/mL en ${state.selectedVolume} mL`
+      : "Ingresa antropometría para calcular concentración.";
+
+    document.getElementById("prepStability").textContent = drug.stability;
+    document.getElementById("prepSpecialNotes").textContent = drug.specialNotes || "";
+  }
+
+  function updateDoseNumbersOnly() {
+    const drug = getSelectedDrug();
+    const { rawMg, finalMg, capApplied, pct } = getComputedDoseData(drug);
+    const totalEl = document.getElementById("totalDoseMg");
+    const formulaEl = document.getElementById("doseFormulaText");
+    const capNoticeEl = document.getElementById("capNoticeText");
+
+    if (state.bsaMosteller > 0) {
+      totalEl.textContent = `${finalMg.toFixed(2)} mg`;
+      formulaEl.textContent = `${state.appliedDosePerM2} mg/m² × ${state.bsaMosteller.toFixed(2)} m² (${pct.toFixed(0)}%)`;
+      capNoticeEl.textContent = capApplied
+        ? `⚠️ Tope absoluto aplicado: ${drug.hardCapMg} mg máx. (cálculo sin tope: ${rawMg.toFixed(2)} mg)`
+        : "";
+
+      const conc = state.selectedVolume > 0 ? (finalMg / state.selectedVolume) : 0;
+      document.getElementById("prepFinalConc").textContent = `Concentración final estimada: ${conc.toFixed(3)} mg/mL en ${state.selectedVolume} mL`;
+    }
+  }
+
+  function renderClinicalAlerts(drug) {
+    const container = document.getElementById("clinicalAlertsStack");
+    const activeAlerts = [];
+
+    if (state.bsaMosteller > 2.0) {
+      activeAlerts.push({
+        level: "warning",
+        text: `<strong>Superficie Corporal > 2.0 m² (${state.bsaMosteller.toFixed(2)} m²):</strong> Verificar si el protocolo institucional aplica tope de SC en 2.0 m² o utiliza peso real completo (guías ASCO sugieren peso real en intención curativa salvo neurotoxicidad/vincristina).`
+      });
+    }
+
+    if (drug.rules) {
+      state.conditions.forEach(cond => {
+        if (drug.rules[cond]) {
+          activeAlerts.push(drug.rules[cond]);
+        }
+      });
+    }
+
+    if (activeAlerts.length === 0) {
+      const msg = state.conditions.size === 0
+        ? "Sin comorbilidades seleccionadas en el Paso 1. Verificar biometría hemática, función renal y hepática vigentes antes de preparar."
+        : `Sin interacciones críticas registradas entre ${drug.name} y las condiciones seleccionadas. Mantener vigilancia clínica estándar.`;
+
+      container.innerHTML = `
+        <div class="alert-box safe">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:2px;"><polyline points="20 6 9 17 4 12"/></svg>
+          <div>${msg}</div>
+        </div>
+      `;
       return;
     }
 
-    const unlockBtn = e.target.closest('[data-unlock-id]');
-    if (unlockBtn) {
-      const id = unlockBtn.dataset.unlockId;
-      const confirmed = window.confirm(
-        'Este medicamento tiene restricción de dosis única o tope fijo según manual. ¿Confirmas que existe indicación médica expresa para modificar el porcentaje de dosis?'
-      );
-      if (confirmed) {
-        state.unlockedIds.add(id);
-        renderDosingPanels();
-      }
-      return;
-    }
+    container.innerHTML = activeAlerts.map(al => `
+      <div class="alert-box ${al.level}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:2px;">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <div>${al.text}</div>
+      </div>
+    `).join("");
+  }
 
-    const presetBtn = e.target.closest('[data-preset-id]');
-    if (presetBtn && !presetBtn.disabled) {
-      const id = presetBtn.dataset.presetId;
-      state.adjustments[id] = Number(presetBtn.dataset.presetVal);
-      renderDosingPanels();
-    }
-  });
-
-  dosingContainer.addEventListener('input', (e) => {
-    if (e.target.matches('[data-slider-id]')) {
-      const id = e.target.dataset.sliderId;
-      state.adjustments[id] = Number(e.target.value);
-      renderDosingPanels();
-    } else if (e.target.matches('[data-input-pct-id]')) {
-      const id = e.target.dataset.inputPctId;
-      const val = Math.max(10, Math.min(200, Number(e.target.value) || 100));
-      state.adjustments[id] = val;
-      renderDosingPanels();
+  // Delete Custom Drug
+  document.getElementById("btnDeleteCustomDrug").addEventListener("click", () => {
+    const drug = getSelectedDrug();
+    if (!drug || !drug.isCustom) return;
+    if (confirm(`¿Eliminar "${drug.name}" del vademécum local?`)) {
+      customDrugs = customDrugs.filter(d => d.id !== drug.id);
+      saveCustomDrugs();
+      selectDrug(DEFAULT_DRUGS[0].id);
     }
   });
 
-  // Modal handlers
-  const modal = document.getElementById('drug-modal');
-  const openModal = () => { modal.hidden = false; };
-  const closeModal = () => { modal.hidden = true; };
-
-  document.getElementById('btn-open-modal').addEventListener('click', openModal);
-  document.getElementById('btn-close-modal').addEventListener('click', closeModal);
-  document.getElementById('btn-cancel-modal').addEventListener('click', closeModal);
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeModal();
+  // Search & Filter Listeners
+  elDrugSearch.addEventListener("input", () => {
+    state.searchQuery = elDrugSearch.value;
+    renderDrugCatalog();
   });
 
-  document.getElementById('form-new-drug').addEventListener('submit', (e) => {
+  elFilterPills.querySelectorAll(".filter-pill").forEach(pill => {
+    pill.addEventListener("click", () => {
+      elFilterPills.querySelectorAll(".filter-pill").forEach(p => p.classList.remove("active"));
+      pill.classList.add("active");
+      state.activeFilter = pill.dataset.filter;
+      renderDrugCatalog();
+    });
+  });
+
+  // Add New Drug Modal Logic
+  const addDrugModal = document.getElementById("addDrugModal");
+  const newDrugMode = document.getElementById("newDrugMode");
+
+  function openAddModal() {
+    addDrugModal.classList.add("open");
+  }
+
+  function closeAddModal() {
+    addDrugModal.classList.remove("open");
+  }
+
+  document.getElementById("btnOpenAddDrug").addEventListener("click", openAddModal);
+  document.getElementById("btnOpenAddDrugInline").addEventListener("click", openAddModal);
+  document.getElementById("btnCloseAddModal").addEventListener("click", closeAddModal);
+  document.getElementById("btnCancelAddModal").addEventListener("click", closeAddModal);
+
+  newDrugMode.addEventListener("change", () => {
+    const isLocked = newDrugMode.value === "locked";
+    document.getElementById("newRangeMinGroup").style.display = isLocked ? "none" : "flex";
+    document.getElementById("newRangeMaxGroup").style.display = isLocked ? "none" : "flex";
+    document.getElementById("newHardCapGroup").style.display = isLocked ? "flex" : "none";
+  });
+
+  document.getElementById("addDrugForm").addEventListener("submit", e => {
     e.preventDefault();
-    const name = document.getElementById('new-name').value.trim();
-    const source = document.getElementById('new-source').value.trim();
-    const standardDose = parseFloat(document.getElementById('new-dose').value);
-    const editable = document.getElementById('new-edit-mode').value === 'editable';
-    const maxCapRaw = document.getElementById('new-max-cap').value.trim();
-    const maxCapMg = maxCapRaw ? parseFloat(maxCapRaw) : null;
-    const photosensitive = document.getElementById('new-photosensitive').value === 'true';
-    const compatibleDiluent = document.getElementById('new-compatible').value.trim();
-    const incompatibleDiluent = document.getElementById('new-incompatible').value.trim();
-    const volume = document.getElementById('new-volume').value.trim();
-    const infusionTime = document.getElementById('new-infusion').value.trim();
-    const notes = document.getElementById('new-notes').value.trim();
+    const name = document.getElementById("newDrugName").value.trim();
+    const category = document.getElementById("newDrugCategory").value.trim();
+    const manual = document.getElementById("newDrugManual").value.trim();
+    const stdDose = parseFloat(document.getElementById("newDrugStdDose").value);
+    const mode = newDrugMode.value;
+    const minDose = parseFloat(document.getElementById("newDrugMinDose").value) || Math.round(stdDose * 0.7);
+    const maxDose = parseFloat(document.getElementById("newDrugMaxDose").value) || stdDose;
+    const hardCapRaw = parseFloat(document.getElementById("newDrugHardCap").value);
+    const hardCapMg = mode === "locked" && !isNaN(hardCapRaw) && hardCapRaw > 0 ? hardCapRaw : null;
 
-    if (!name || !standardDose || standardDose <= 0) return;
+    const compat = document.getElementById("newDrugCompat").value.trim();
+    const incompat = document.getElementById("newDrugIncompat").value.trim();
+    const volsRaw = document.getElementById("newDrugVolumes").value
+      .split(",")
+      .map(v => parseInt(v.trim(), 10))
+      .filter(v => !isNaN(v) && v > 0);
+    const volumes = volsRaw.length > 0 ? volsRaw : [250];
+    const infusion = document.getElementById("newDrugInfusion").value.trim();
+    const stability = document.getElementById("newDrugStability").value.trim();
+    const notes = document.getElementById("newDrugNotes").value.trim();
 
     const newDrug = {
-      id: 'custom_' + Date.now(),
+      id: "custom_" + Date.now(),
       name,
-      source,
-      standardDose,
-      editable,
-      maxCapMg,
-      compatibleDiluent,
-      incompatibleDiluent,
-      volume,
-      infusionTime,
-      photosensitive,
-      notes,
-      flags: {
-        hepaticRisk: false,
-        renalRisk: false,
-        cardiacRisk: false,
-        platinum: /platino/i.test(name)
-      }
+      category,
+      manual,
+      standardDose: stdDose,
+      minDose,
+      maxDose,
+      presets: [stdDose],
+      mode,
+      hardCapMg,
+      lockReason: mode === "locked"
+        ? (hardCapMg ? `Tope máximo absoluto de ${hardCapMg} mg por dosis según manual registrado.` : "Dosis fija según ficha técnica registrada por el usuario.")
+        : "",
+      compatibleDiluent: compat,
+      compatibleSub: "",
+      incompatibleDiluent: incompat,
+      incompatibleSub: "",
+      volumes,
+      infusionTime: infusion,
+      stability,
+      specialNotes: notes,
+      rules: {},
+      isCustom: true
     };
 
-    state.drugs.push(newDrug);
-    saveDrugs();
-    state.selectedIds.push(newDrug.id);
-    state.adjustments[newDrug.id] = 100;
-
+    customDrugs.push(newDrug);
+    saveCustomDrugs();
     e.target.reset();
-    closeModal();
-    renderAll();
+    newDrugMode.dispatchEvent(new Event("change"));
+    closeAddModal();
+    selectDrug(newDrug.id);
   });
 
-  document.getElementById('btn-print').addEventListener('click', () => {
+  // Printable Preparation Sheet Logic
+  const printModal = document.getElementById("printModal");
+
+  function openPrintSheet() {
+    const drug = getSelectedDrug();
+    const { finalMg, pct, capApplied } = getComputedDoseData(drug);
+    const conc = state.selectedVolume > 0 && state.bsaMosteller > 0 ? (finalMg / state.selectedVolume) : 0;
     const now = new Date();
-    document.getElementById('print-timestamp').textContent =
-      ` • Fecha de emisión: ${now.toLocaleDateString('es-MX')} ${now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
-    window.print();
-  });
-}
+    const fechaStr = now.toLocaleDateString("es-MX", { year: "numeric", month: "short", day: "2-digit" });
+    const horaStr = now.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+    const folio = `CN-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${Math.floor(100 + Math.random() * 900)}`;
 
-document.addEventListener('DOMContentLoaded', () => {
-  state.drugs = loadDrugs();
-  state.adjustments['oxaliplatino'] = 100;
-  setupEventListeners();
-  renderAll();
-});
+    const condLabels = {
+      diabetes: "Diabetes Mellitus / Hiperglucemia",
+      renal: "Insuficiencia Renal",
+      hepatica: "Insuficiencia Hepática",
+      cardiopatia: "Cardiopatía / Sobrecarga Hídrica",
+      alergia_platino: "Alergia a Platinos / Cremophor"
+    };
+
+    const activeCondText = state.conditions.size > 0
+      ? Array.from(state.conditions).map(c => condLabels[c] || c).join(" · ")
+      : "Ninguna reportada en evaluación";
+
+    const alertsHtml = document.getElementById("clinicalAlertsStack").innerText.trim();
+
+    document.getElementById("printSheetContent").innerHTML = `
+      <div class="print-header">
+        <div>
+          <div style="font-size:18px; font-weight:800; letter-spacing:-0.02em;">CENEIT-Medicamentos</div>
+          <div style="font-size:12.5px; color:#6E6E73;">Hoja de Cálculo Oncológico y Preparación de Mezcla Intravenosa</div>
+        </div>
+        <div style="text-align:right; font-size:12px;" class="tabular">
+          <div><strong>Folio:</strong> ${folio}</div>
+          <div><strong>Fecha/Hora:</strong> ${fechaStr} · ${horaStr}</div>
+          <div><strong>Paciente/Exp.:</strong> ${elPatientId.value.trim() || "No especificado"}</div>
+        </div>
+      </div>
+
+      <div class="print-section">
+        <div class="print-section-title">1. Parámetros Antropométricos y Perfil Clínico</div>
+        <div class="print-kv-grid tabular">
+          <div class="print-kv">
+            <span>Peso / Talla</span>
+            <strong>${state.weight.toFixed(1)} kg / ${state.height.toFixed(1)} cm</strong>
+          </div>
+          <div class="print-kv">
+            <span>IMC / Clasificación</span>
+            <strong>${state.bmi.toFixed(1)} kg/m² (${elBmiBadge.textContent})</strong>
+          </div>
+          <div class="print-kv">
+            <span>Superficie Corporal (Mosteller)</span>
+            <strong>${state.bsaMosteller.toFixed(2)} m² (Du Bois: ${state.bsaDubois.toFixed(2)} m²)</strong>
+          </div>
+        </div>
+        <div style="margin-top:8px; font-size:12.5px;">
+          <strong>Condiciones Clínicas Marcadas:</strong> ${activeCondText}
+        </div>
+      </div>
+
+      <div class="print-section">
+        <div class="print-section-title">2. Prescripción Calculada y Trazabilidad Bibliográfica</div>
+        <div class="print-kv-grid tabular">
+          <div class="print-kv">
+            <span>Medicamento Oncológico</span>
+            <strong>${drug.name} (${drug.category})</strong>
+          </div>
+          <div class="print-kv">
+            <span>Dosis Aplicada (% Estándar)</span>
+            <strong>${state.appliedDosePerM2} mg/m² (${pct.toFixed(0)}%)</strong>
+          </div>
+          <div class="print-kv" style="background:#EBF4FF; border:1px solid #B8D8FF;">
+            <span>DOSIS TOTAL A PREPARAR</span>
+            <strong style="font-size:16px; color:#0071E3;">${finalMg.toFixed(2)} mg ${capApplied ? "(Tope aplicado)" : ""}</strong>
+          </div>
+        </div>
+        <div style="margin-top:8px; font-size:12px; color:#3A3A3C;">
+          <strong>Manual / Fuente de Referencia:</strong> ${drug.manual}
+        </div>
+      </div>
+
+      <div class="print-section">
+        <div class="print-section-title">3. Instrucciones de Reconstitución, Dilución y Administración</div>
+        <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+          <tr>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA; width:30%; background:#F9F9FB;"><strong>Vehículo Compatible</strong></td>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA;">${drug.compatibleDiluent} ${drug.compatibleSub ? `— ${drug.compatibleSub}` : ""}</td>
+          </tr>
+          <tr>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA; background:#FFF2F1; color:#A80010;"><strong>Incompatibilidades</strong></td>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA; color:#A80010;">${drug.incompatibleDiluent} ${drug.incompatibleSub ? `— ${drug.incompatibleSub}` : ""}</td>
+          </tr>
+          <tr>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA; background:#F9F9FB;"><strong>Volumen y Concentración</strong></td>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA;" class="tabular">${state.selectedVolume} mL · Concentración resultante: <strong>${conc.toFixed(3)} mg/mL</strong></td>
+          </tr>
+          <tr>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA; background:#F9F9FB;"><strong>Tiempo de Infusión</strong></td>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA;">${drug.infusionTime}</td>
+          </tr>
+          <tr>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA; background:#F9F9FB;"><strong>Estabilidad / Luz / Filtros</strong></td>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA;">${drug.stability} ${drug.specialNotes ? `| ${drug.specialNotes}` : ""}</td>
+          </tr>
+          <tr>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA; background:#F9F9FB;"><strong>Alertas Clínicas Activas</strong></td>
+            <td style="padding:7px 8px; border:1px solid #E5E5EA;">${alertsHtml}</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="print-signatures">
+        <div class="sig-line">Validación Médica / Prescriptor (Nombre, Cédula y Firma)</div>
+        <div class="sig-line">Validación Farmacéutica / Central de Mezclas (Nombre y Firma)</div>
+      </div>
+
+      <div class="print-disclaimer">
+        <strong>AVISO CLÍNICO:</strong> Documento generado por <strong>CENEIT-Medicamentos</strong> como herramienta de apoyo al cálculo antropométrico y farmacéutico. No sustituye el juicio clínico ni los protocolos institucionales vigentes; requiere validación independiente de dosis, laboratorio y estabilidad antes de su preparación y administración al paciente.
+      </div>
+    `;
+
+    printModal.classList.add("open");
+  }
+
+  document.getElementById("btnOpenPrintTop").addEventListener("click", openPrintSheet);
+  document.getElementById("btnGenerateSheet").addEventListener("click", openPrintSheet);
+  document.getElementById("btnClosePrintModal").addEventListener("click", () => {
+    printModal.classList.remove("open");
+  });
+
+  // Close modals on backdrop click or Escape
+  [addDrugModal, printModal].forEach(modal => {
+    modal.addEventListener("click", e => {
+      if (e.target === modal) modal.classList.remove("open");
+    });
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      closeAddModal();
+      printModal.classList.remove("open");
+    }
+  });
+
+  // Initialize App
+  elWeight.addEventListener("input", calculateAnthropometrics);
+  elHeight.addEventListener("input", calculateAnthropometrics);
+  setupConditions();
+  elCatalogCounter.textContent = `${allDrugs.length} fármacos en vademécum`;
+  renderProtocols();
+  renderDrugCatalog();
+  calculateAnthropometrics();
+})();
