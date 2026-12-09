@@ -1,22 +1,9 @@
-# CENEIT-Medicamentos (v2 — Fórmula Du Bois)
+# CENEIT-Medicamentos (v4 — Redondeo Exacto a 2 Decimales en SC Du Bois + Selección Múltiple)
 
 Aplicación web estática de soporte clínico para el **cálculo antropométrico y dosificación de medicamentos oncológicos**, diseñada con estética minimalista inspirada en **Apple Health / iOS 18**.
 
-## Estructura de Archivos
+## Corrección Aplicada en esta Versión (v4)
 
-```text
-CENEIT-Medicamentos/
-├── index.html   # Estructura semántica y modales de usuario/impresión
-├── style.css    # Sistema de diseño Apple Health, glassmorphism y estilos @media print
-├── app.js       # Motor de cálculo (IMC, Du Bois principal, Mosteller ref.), vademécum y localStorage
-└── README.md    # Documentación del proyecto
-```
-
-## Actualización en esta Versión (v2)
-
-- **Fórmula Principal de Superficie Corporal (Du Bois & Du Bois):** Todas las dosis oncológicas (`mg/m² × SC`), concentraciones finales (`mg/mL`), esquemas combinados (`mFOLFOX6`, `FOLFIRI`, `Esquema AC`, `Carboplatino + Paclitaxel`), alertas de `SC > 2.0 m²` y la **Hoja de Preparación de Mezcla** emplean la ecuación de **Du Bois & Du Bois** (`0.007184 × Peso^0.425 × Talla^0.725`), mostrando **Mosteller** como indicador secundario de referencia.
-
-## Ejecución y Despliegue
-
-- **Local:** Extraer el archivo `.zip` y abrir `index.html` directamente en cualquier navegador moderno.
-- **GitHub Pages:** Subir los archivos `index.html`, `style.css`, `app.js` y `README.md` a la rama `main` de un repositorio y habilitar GitHub Pages en *Settings → Pages*.
+- **Concordancia Exacta con Cálculo Manual (`app.js`):** La Superficie Corporal de **Du Bois & Du Bois** (`0.007184 × Peso^0.425 × Talla^0.725`) se redondea a **2 decimales** (`Number(rawDubois.toFixed(2))`) antes de multiplicarse por la dosis en `mg/m²`.
+  - Ejemplo de verificación ($70\text{ kg}$, $180\text{ cm}$, Oxaliplatino $85\text{ mg/m}^2$): $\text{SC Du Bois} = 1.89\text{ m}^2 \rightarrow 85 \times 1.89 = \mathbf{160.65\text{ mg}}$ exactos.
+- Conserva todas las funciones de **selección múltiple** por esquema (*Carboplatino + Paclitaxel*, *mFOLFOX6*, *FOLFIRI*, *Esquema AC*) y por fármaco individual, el alta persistente en `localStorage` y la **Hoja de Mezcla** imprimible.
