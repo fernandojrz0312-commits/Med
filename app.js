@@ -308,7 +308,7 @@
       presets: [1.4],
       mode: "locked",
       hardCapMg: 2.0,
-      lockReason: "TOPE MÁXIMO ABSOLUTO DE 2.0 mg POR DOSIS (independiente de la SC) para prevenir neurotoxicidad severa.",
+      lockReason: "TOPE MÁXIMO ABSOLUTO DE 2.0 mg POR DOSIS (independiente de la SC Du Bois) para prevenir neurotoxicidad severa.",
       compatibleDiluent: "Cloruro de Sodio 0.9% (SSF 0.9%) o Dextrosa al 5% (SG 5%) en minibolsa",
       compatibleSub: "Recomendación ISMP/OMS: dispensar siempre en minibolsa de 25–50 mL.",
       incompatibleDiluent: "VÍA INTRATECAL (MORTAL) y Furosemida en la misma línea",
@@ -368,7 +368,7 @@
     }
   ];
 
-  // Application State
+  // Application State (Du Bois is primary BSA for all dose calculations)
   let customDrugs = loadCustomDrugs();
   let allDrugs = [...DEFAULT_DRUGS, ...customDrugs];
   let state = {
@@ -376,8 +376,8 @@
     weight: 70,
     height: 170,
     bmi: 24.22,
-    bsaMosteller: 1.82,
     bsaDubois: 1.81,
+    bsaMosteller: 1.82,
     conditions: new Set(),
     selectedDrugId: "oxaliplatino",
     appliedDosePerM2: 85,
@@ -394,8 +394,8 @@
   const elPatientId = document.getElementById("patientIdInput");
   const elBmiValue = document.getElementById("bmiValue");
   const elBmiBadge = document.getElementById("bmiCategoryBadge");
-  const elBsaMosteller = document.getElementById("bsaMostellerValue");
-  const elBsaDubois = document.getElementById("bsaDuboisBadge");
+  const elBsaDubois = document.getElementById("bsaDuboisValue");
+  const elBsaMosteller = document.getElementById("bsaMostellerBadge");
   const elConditionsContainer = document.getElementById("conditionsContainer");
   const elActiveCondCount = document.getElementById("activeConditionsCount");
   const elDrugGrid = document.getElementById("drugGrid");
@@ -426,7 +426,7 @@
     return allDrugs.find(d => d.id === state.selectedDrugId) || allDrugs[0];
   }
 
-  // Step 1: Anthropometry Calculation
+  // Step 1: Anthropometry Calculation (Du Bois Primary)
   function calculateAnthropometrics() {
     const w = parseFloat(elWeight.value);
     const h = parseFloat(elHeight.value);
@@ -439,13 +439,13 @@
 
     if (!validW || !validH) {
       state.bmi = 0;
-      state.bsaMosteller = 0;
       state.bsaDubois = 0;
+      state.bsaMosteller = 0;
       elBmiValue.innerHTML = `-- <span class="metric-unit">kg/m²</span>`;
       elBmiBadge.textContent = "Dato fuera de rango";
       elBmiBadge.className = "metric-badge badge-red";
-      elBsaMosteller.innerHTML = `-- <span class="metric-unit">m²</span>`;
-      elBsaDubois.textContent = "Du Bois: -- m²";
+      elBsaDubois.innerHTML = `-- <span class="metric-unit">m²</span>`;
+      elBsaMosteller.textContent = "Mosteller: -- m²";
       renderStep3();
       renderProtocols();
       return;
@@ -456,12 +456,12 @@
 
     const hMeters = h / 100;
     state.bmi = w / (hMeters * hMeters);
-    state.bsaMosteller = Math.sqrt((h * w) / 3600);
     state.bsaDubois = 0.007184 * Math.pow(w, 0.425) * Math.pow(h, 0.725);
+    state.bsaMosteller = Math.sqrt((h * w) / 3600);
 
     elBmiValue.innerHTML = `${state.bmi.toFixed(1)} <span class="metric-unit">kg/m²</span>`;
-    elBsaMosteller.innerHTML = `${state.bsaMosteller.toFixed(2)} <span class="metric-unit">m²</span>`;
-    elBsaDubois.textContent = `Du Bois: ${state.bsaDubois.toFixed(2)} m²`;
+    elBsaDubois.innerHTML = `${state.bsaDubois.toFixed(2)} <span class="metric-unit">m²</span>`;
+    elBsaMosteller.textContent = `Mosteller: ${state.bsaMosteller.toFixed(2)} m²`;
 
     // WHO BMI Classification
     let bmiCat = "Normopeso";
@@ -524,7 +524,7 @@
     });
   }
 
-  // Render Quick Protocols
+  // Render Quick Protocols (Using Du Bois BSA)
   function renderProtocols() {
     elProtocolsBar.innerHTML = PROTOCOLS.map(p => `
       <button type="button" class="protocol-chip ${state.activeProtocolId === p.id ? "active" : ""}" data-proto="${p.id}">
@@ -562,12 +562,12 @@
     listEl.innerHTML = proto.items.map(item => {
       const drug = allDrugs.find(d => d.id === item.drugId);
       if (!drug) return "";
-      const rawTotal = item.dose * state.bsaMosteller;
+      const rawTotal = item.dose * state.bsaDubois;
       const finalMg = drug.hardCapMg && rawTotal > drug.hardCapMg ? drug.hardCapMg : rawTotal;
       return `
         <div class="protocol-drug-item" data-drug="${drug.id}" data-dose="${item.dose}">
           <div>
-            <strong>${drug.name}</strong> · <span class="tabular" style="color:var(--apple-blue); font-weight:700;">${finalMg.toFixed(1)} mg</span>
+            <strong>${drug.name}</strong> · <span class="tabular" style="color:var(--apple-blue); font-weight:700;">${finalMg.toFixed(2)} mg</span>
             <div style="font-size:11px; color:var(--text-secondary);">${item.dose} mg/m² (${item.note})</div>
           </div>
         </div>
@@ -658,9 +658,9 @@
     renderStep3();
   }
 
-  // Compute Final Dose & Render Step 3
+  // Compute Final Dose Using Du Bois BSA
   function getComputedDoseData(drug) {
-    const bsa = state.bsaMosteller;
+    const bsa = state.bsaDubois;
     const rawMg = state.appliedDosePerM2 * bsa;
     let finalMg = rawMg;
     let capApplied = false;
@@ -691,13 +691,13 @@
     const formulaEl = document.getElementById("doseFormulaText");
     const capNoticeEl = document.getElementById("capNoticeText");
 
-    if (state.bsaMosteller <= 0) {
+    if (state.bsaDubois <= 0) {
       totalEl.textContent = "-- mg";
       formulaEl.textContent = "Ingresa peso y talla válidos en el Paso 1";
       capNoticeEl.textContent = "";
     } else {
       totalEl.textContent = `${finalMg.toFixed(2)} mg`;
-      formulaEl.textContent = `${state.appliedDosePerM2} mg/m² × ${state.bsaMosteller.toFixed(2)} m² (${pct.toFixed(0)}%)`;
+      formulaEl.textContent = `${state.appliedDosePerM2} mg/m² × ${state.bsaDubois.toFixed(2)} m² Du Bois (${pct.toFixed(0)}%)`;
       if (capApplied) {
         capNoticeEl.textContent = `⚠️ Tope absoluto aplicado: ${drug.hardCapMg} mg máx. (cálculo sin tope: ${rawMg.toFixed(2)} mg)`;
       } else {
@@ -834,7 +834,7 @@
       });
     });
 
-    const conc = state.selectedVolume > 0 && state.bsaMosteller > 0 ? (finalMg / state.selectedVolume) : 0;
+    const conc = state.selectedVolume > 0 && state.bsaDubois > 0 ? (finalMg / state.selectedVolume) : 0;
     document.getElementById("prepFinalConc").textContent = conc > 0
       ? `Concentración final estimada: ${conc.toFixed(3)} mg/mL en ${state.selectedVolume} mL`
       : "Ingresa antropometría para calcular concentración.";
@@ -850,9 +850,9 @@
     const formulaEl = document.getElementById("doseFormulaText");
     const capNoticeEl = document.getElementById("capNoticeText");
 
-    if (state.bsaMosteller > 0) {
+    if (state.bsaDubois > 0) {
       totalEl.textContent = `${finalMg.toFixed(2)} mg`;
-      formulaEl.textContent = `${state.appliedDosePerM2} mg/m² × ${state.bsaMosteller.toFixed(2)} m² (${pct.toFixed(0)}%)`;
+      formulaEl.textContent = `${state.appliedDosePerM2} mg/m² × ${state.bsaDubois.toFixed(2)} m² Du Bois (${pct.toFixed(0)}%)`;
       capNoticeEl.textContent = capApplied
         ? `⚠️ Tope absoluto aplicado: ${drug.hardCapMg} mg máx. (cálculo sin tope: ${rawMg.toFixed(2)} mg)`
         : "";
@@ -866,10 +866,10 @@
     const container = document.getElementById("clinicalAlertsStack");
     const activeAlerts = [];
 
-    if (state.bsaMosteller > 2.0) {
+    if (state.bsaDubois > 2.0) {
       activeAlerts.push({
         level: "warning",
-        text: `<strong>Superficie Corporal > 2.0 m² (${state.bsaMosteller.toFixed(2)} m²):</strong> Verificar si el protocolo institucional aplica tope de SC en 2.0 m² o utiliza peso real completo (guías ASCO sugieren peso real en intención curativa salvo neurotoxicidad/vincristina).`
+        text: `<strong>Superficie Corporal Du Bois > 2.0 m² (${state.bsaDubois.toFixed(2)} m²):</strong> Verificar si el protocolo institucional aplica tope de SC en 2.0 m² o utiliza peso real completo (guías ASCO sugieren peso real en intención curativa salvo neurotoxicidad/vincristina).`
       });
     }
 
@@ -1019,7 +1019,7 @@
   function openPrintSheet() {
     const drug = getSelectedDrug();
     const { finalMg, pct, capApplied } = getComputedDoseData(drug);
-    const conc = state.selectedVolume > 0 && state.bsaMosteller > 0 ? (finalMg / state.selectedVolume) : 0;
+    const conc = state.selectedVolume > 0 && state.bsaDubois > 0 ? (finalMg / state.selectedVolume) : 0;
     const now = new Date();
     const fechaStr = now.toLocaleDateString("es-MX", { year: "numeric", month: "short", day: "2-digit" });
     const horaStr = now.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
@@ -1043,7 +1043,7 @@
       <div class="print-header">
         <div>
           <div style="font-size:18px; font-weight:800; letter-spacing:-0.02em;">CENEIT-Medicamentos</div>
-          <div style="font-size:12.5px; color:#6E6E73;">Hoja de Cálculo Oncológico y Preparación de Mezcla Intravenosa</div>
+          <div style="font-size:12.5px; color:#6E6E73;">Hoja de Cálculo Oncológico (Fórmula Du Bois) y Preparación de Mezcla Intravenosa</div>
         </div>
         <div style="text-align:right; font-size:12px;" class="tabular">
           <div><strong>Folio:</strong> ${folio}</div>
@@ -1064,8 +1064,8 @@
             <strong>${state.bmi.toFixed(1)} kg/m² (${elBmiBadge.textContent})</strong>
           </div>
           <div class="print-kv">
-            <span>Superficie Corporal (Mosteller)</span>
-            <strong>${state.bsaMosteller.toFixed(2)} m² (Du Bois: ${state.bsaDubois.toFixed(2)} m²)</strong>
+            <span>Superficie Corporal (Du Bois)</span>
+            <strong>${state.bsaDubois.toFixed(2)} m² (Mosteller: ${state.bsaMosteller.toFixed(2)} m²)</strong>
           </div>
         </div>
         <div style="margin-top:8px; font-size:12.5px;">
@@ -1130,7 +1130,7 @@
       </div>
 
       <div class="print-disclaimer">
-        <strong>AVISO CLÍNICO:</strong> Documento generado por <strong>CENEIT-Medicamentos</strong> como herramienta de apoyo al cálculo antropométrico y farmacéutico. No sustituye el juicio clínico ni los protocolos institucionales vigentes; requiere validación independiente de dosis, laboratorio y estabilidad antes de su preparación y administración al paciente.
+        <strong>AVISO CLÍNICO:</strong> Documento generado por <strong>CENEIT-Medicamentos</strong> utilizando la fórmula de Superficie Corporal de <strong>Du Bois &amp; Du Bois</strong> como herramienta de apoyo al cálculo antropométrico y farmacéutico. No sustituye el juicio clínico ni los protocolos institucionales vigentes; requiere validación independiente de dosis, laboratorio y estabilidad antes de su preparación y administración al paciente.
       </div>
     `;
 

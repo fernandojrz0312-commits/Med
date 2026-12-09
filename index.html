@@ -26,7 +26,7 @@
             CENEIT-Medicamentos
             <span class="brand-badge">Oncología Clínica</span>
           </div>
-          <div class="brand-subtitle">Cálculo Antropométrico, Dosificación por SC y Guía de Mezclas</div>
+          <div class="brand-subtitle">Cálculo Antropométrico (Du Bois), Dosificación por SC y Guía de Mezclas</div>
         </div>
       </div>
 
@@ -48,7 +48,7 @@
     <div class="clinical-banner">
       <div class="clinical-banner-text">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0071E3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-        <span><strong>Soporte de Decisión Farmacológica:</strong> Los parámetros de dilución y ajuste provienen de fichas técnicas y manuales oncológicos citados en cada molécula. Requiere doble verificación farmacéutica antes de la preparación.</span>
+        <span><strong>Soporte de Decisión Farmacológica:</strong> Cálculo de Superficie Corporal basado en <strong>Du Bois &amp; Du Bois</strong> y parámetros de dilución respaldados por los manuales oncológicos citados en cada molécula. Requiere doble verificación farmacéutica.</span>
       </div>
       <span class="badge-neutral metric-badge" id="catalogCounterBadge" style="margin-top:0;">10 fármacos en vademécum</span>
     </div>
@@ -61,7 +61,7 @@
             <div>
               <div class="step-kicker">Paso 1 · Parámetros Clínicos</div>
               <h2 class="step-title" id="step1Title">Antropometría del Paciente</h2>
-              <p class="step-desc">Cálculo automático de IMC y Superficie Corporal (SC).</p>
+              <p class="step-desc">Cálculo automático de IMC y Superficie Corporal (Du Bois).</p>
             </div>
           </div>
 
@@ -109,15 +109,15 @@
 
             <div class="metric-box primary-metric">
               <div>
-                <div class="metric-label">Superficie Corporal (Mosteller)</div>
-                <div class="metric-value tabular" id="bsaMostellerValue" style="color:var(--apple-blue);">1.82 <span class="metric-unit">m²</span></div>
+                <div class="metric-label">Superficie Corporal (Du Bois)</div>
+                <div class="metric-value tabular" id="bsaDuboisValue" style="color:var(--apple-blue);">1.81 <span class="metric-unit">m²</span></div>
               </div>
-              <span class="metric-badge badge-blue tabular" id="bsaDuboisBadge">Du Bois: 1.81 m²</span>
+              <span class="metric-badge badge-blue tabular" id="bsaMostellerBadge">Mosteller: 1.82 m²</span>
             </div>
           </div>
 
           <div class="bsa-note">
-            <strong>Criterio Oncológico:</strong> La dosificación citotóxica estándar utiliza la <strong>SC de Mosteller</strong> (&radic;[(cm &times; kg) / 3600]) junto con la valoración del <strong>IMC</strong> para detectar obesidad extrema o caquexia y decidir topes de superficie (2.0 m²) según protocolo.
+            <strong>Criterio Oncológico (Du Bois &amp; Du Bois):</strong> Todas las dosis por m² se calculan mediante la <strong>SC de Du Bois</strong> (0.007184 &times; Peso<sup>0.425</sup> &times; Talla<sup>0.725</sup>) junto con la valoración del <strong>IMC</strong> para detectar obesidad extrema o caquexia y evaluar topes de superficie (2.0 m²).
           </div>
 
           <!-- Clinical Conditions Selector -->
@@ -274,9 +274,9 @@
               <div id="dosingControlArea"></div>
 
               <div class="result-callout">
-                <div class="result-callout-label">Dosis Total Calculada</div>
-                <div class="result-callout-value tabular" id="totalDoseMg">154.70 mg</div>
-                <div class="result-callout-formula tabular" id="doseFormulaText">85 mg/m² × 1.82 m² (100%)</div>
+                <div class="result-callout-label">Dosis Total Calculada (SC Du Bois)</div>
+                <div class="result-callout-value tabular" id="totalDoseMg">153.81 mg</div>
+                <div class="result-callout-formula tabular" id="doseFormulaText">85 mg/m² × 1.81 m² (100%)</div>
                 <div id="capNoticeText" style="font-size:11.5px; color:var(--apple-amber-dark); font-weight:600; margin-top:6px;"></div>
               </div>
             </div>
